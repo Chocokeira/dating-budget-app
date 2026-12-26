@@ -11,15 +11,17 @@ import { useApp } from '../session';
 
 export function ExpenseFormScreen() {
   const nav = useNavigation<any>();
-  const old = (useRoute().params as { expense?: Expense } | undefined)?.expense;
+  const params = useRoute().params as { expense?: Expense; preset?: { name: string; activityId: string } } | undefined;
+  const old = params?.expense;
+  const preset = params?.preset; // dibuka dari aktivitas di rencana dating
   const { userId, coupleId, members } = useApp();
   const [requestId] = useState(() => Crypto.randomUUID());
-  const [name, setName] = useState(old?.name ?? '');
+  const [name, setName] = useState(old?.name ?? preset?.name ?? '');
   const [amount, setAmount] = useState(old ? String(old.amount) : '');
   const [date, setDate] = useState(old ? new Date(old.spent_at) : new Date());
   const [picker, setPicker] = useState<'date' | 'time' | null>(null);
-  const [type, setType] = useState<ExpenseType>(old?.type ?? 'personal');
-  const [category, setCategory] = useState<Category>(old?.category ?? 'food_beverage');
+  const [type, setType] = useState<ExpenseType>(old?.type ?? (preset ? 'dating' : 'personal'));
+  const [category, setCategory] = useState<Category>(old?.category ?? (preset ? 'dating' : 'food_beverage'));
   const [method, setMethod] = useState<Method>(old?.method ?? 'cash');
   const [paidBy, setPaidBy] = useState(old?.paid_by ?? userId);
   const [note, setNote] = useState(old?.note ?? '');
@@ -61,7 +63,7 @@ export function ExpenseFormScreen() {
     const res = old
       // Jenis personal tidak boleh punya activity_id.
       ? await supabase.from('expenses').update(type === 'personal' ? { ...row, activity_id: null } : row).eq('id', old.id).select('id')
-      : await supabase.from('expenses').insert({ ...row, client_request_id: requestId }).select('id');
+      : await supabase.from('expenses').insert({ ...row, client_request_id: requestId, activity_id: type === 'dating' ? preset?.activityId ?? null : null }).select('id');
     setBusy(false);
     if (res.error && res.error.code !== '23505') return setError(friendlyError(res.error)); // 23505 = sudah tersimpan
     if (old && !res.data?.length) return setError('Transaksi ini sudah tidak ada.');
@@ -92,7 +94,7 @@ export function ExpenseFormScreen() {
           onValueChange={(_e, d) => { setPicker(null); setDate(d); }}
           onDismiss={() => setPicker(null)} />
       )}
-      {canChangeType && (
+      {canChangeType && !preset && (
         <>
           <Text style={s.label}>Jenis</Text>
           <Chips value={type} onChange={pickType} options={[{ value: 'personal', label: '🔒 Personal' }, { value: 'dating', label: '💞 Dating' }]} />

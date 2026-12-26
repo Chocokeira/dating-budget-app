@@ -78,4 +78,29 @@ set role anon;
 select expect_error($$select * from expenses$$);
 select expect_error($$select create_couple()$$);
 reset role;
+-- Notifikasi
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+insert into date_plans(id,couple_id,title,starts_at) values ('22222222-2222-2222-2222-222222222222',current_couple_id(),'Hapus',now() + interval '9 days')
+  on conflict (id) do update set title = excluded.title;
+insert into date_activities(id,plan_id,name,planned_amount) values ('33333333-3333-3333-3333-333333333333','22222222-2222-2222-2222-222222222222','x',1000)
+  on conflict (id) do update set name = excluded.name;
+insert into expenses(type,couple_id,name,amount,activity_id) values ('dating',current_couple_id(),'x',500,'33333333-3333-3333-3333-333333333333');
+delete from date_plans where id = '22222222-2222-2222-2222-222222222222';
+select check_eq('hapus rencana tidak menghapus transaksi', (select count(*) from expenses where name='x' and activity_id is null), 1);
+select check_eq('overbudget aktivitas + total', (select count(*) from notifications where kind='over_budget'), 2);
+select expect_error($$select notify_user(auth.uid(),'over_budget','x','x','x')$$);
+select expect_error($$select link_whatsapp('62','x')$$);
+select expect_error($$select enqueue_reminders()$$);
+reset role;
+select enqueue_reminders(((now() at time zone 'Asia/Jakarta')::date + time '10:00') at time zone 'Asia/Jakarta');
+select enqueue_reminders(((now() at time zone 'Asia/Jakarta')::date + time '10:00') at time zone 'Asia/Jakarta');
+select check_eq('pengingat hari H sekali per orang', (select count(*) from notifications where kind='budget_day'), 2);
+select enqueue_reminders((date_trunc('month', now()) + interval '1 month 1 day 10 hours'));
+select check_eq('ringkasan bulanan', (select count(*) from notifications where kind='monthly_summary'), 2);
+set role authenticated;
+select create_whatsapp_link_code() is not null;
+reset role;
+select check_eq('tautkan WA', (select count(*) from (select link_whatsapp('628111', code) n from whatsapp_link_codes) x where n is not null), 1);
+select check_eq('kode WA sekali pakai', (select count(*) from whatsapp_link_codes), 0);
 \echo SEMUA TES LULUS

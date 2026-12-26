@@ -1,0 +1,9 @@
+project_id = "ogrkfwlbxuurrkqqjwld"
+
+# Fungsi ini memeriksa pemanggilnya sendiri (tanda tangan Meta / secret webhook / publik).
+[functions.whatsapp]
+verify_jwt = false
+[functions.push]
+verify_jwt = false
+[functions.invite]
+verify_jwt = false

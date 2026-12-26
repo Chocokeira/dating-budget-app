@@ -2,6 +2,7 @@ import type { Session } from '@supabase/supabase-js';
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { supabase } from './lib/supabase';
 import { friendlyError, type Member } from './lib/data';
+import { hasPush, scheduleDateReminders, setupNotifications, showNow } from './lib/notify';
 
 type State = {
   session: Session | null;
@@ -62,15 +63,29 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!userId) return;
     const channel = supabase.channel(`sync-${userId}`);
-    for (const table of ['expenses', 'wallet_contributions', 'couple_members']) {
+    for (const table of ['expenses', 'wallet_contributions', 'couple_members', 'date_plans', 'date_activities']) {
       channel.on('postgres_changes', { event: '*', schema: 'public', table }, () => {
         if (table === 'couple_members') refresh();
         else setVersion((v) => v + 1);
       });
     }
+    // Tanpa push server, notifikasi baru ditampilkan langsung selama aplikasi aktif.
+    channel.on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications' }, (payload) => {
+      if (!hasPush()) showNow(payload.new.title, payload.new.body).catch(() => {});
+      setVersion((v) => v + 1);
+    });
     channel.subscribe();
     return () => { supabase.removeChannel(channel); };
   }, [userId, refresh]);
+
+  useEffect(() => {
+    if (userId) setupNotifications().then((ok) => (ok ? scheduleDateReminders() : undefined)).catch(() => {});
+  }, [userId]);
+
+  // Jadwalkan ulang pengingat saat data berubah.
+  useEffect(() => {
+    if (userId && version > 1) scheduleDateReminders().catch(() => {});
+  }, [userId, version]);
 
   const loading = !authReady || (!!userId && loadedFor !== userId);
   return (

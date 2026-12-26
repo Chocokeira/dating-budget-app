@@ -5,6 +5,7 @@ import { Button, Card, ErrorText, Field, s } from '../components/ui';
 import { supabase } from '../lib/supabase';
 import { friendlyError } from '../lib/data';
 import { C } from '../theme';
+import { CoupleArt, FadeIn } from '../components/art';
 
 const SLIDES = [
   ['💑', 'Rencanakan dating berdua', 'Satu dompet anggaran virtual untuk kalian.'],
@@ -17,7 +18,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
   const [emoji, title, body] = SLIDES[i];
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: C.bg, padding: 24, justifyContent: 'center', gap: 20 }}>
-      <Text style={{ fontSize: 96, textAlign: 'center' }}>{emoji}</Text>
+      <FadeIn key={i}>{i === 0 ? <CoupleArt size={260} /> : <Text style={{ fontSize: 96, textAlign: 'center' }}>{emoji}</Text>}</FadeIn>
       <Text style={[s.h1, { textAlign: 'center' }]}>{title}</Text>
       <Text style={[s.muted, { textAlign: 'center' }]}>{body}</Text>
       <Button title={i === SLIDES.length - 1 ? 'Mulai' : 'Lanjut'} onPress={() => (i === SLIDES.length - 1 ? onDone() : setI(i + 1))} />
@@ -53,7 +54,7 @@ export function AuthScreen() {
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={[s.screen, { flexGrow: 1, justifyContent: 'center' }]} keyboardShouldPersistTaps="handled">
           <View style={{ alignItems: 'center', gap: 4 }}>
-            <Text style={{ fontSize: 64 }}>💕</Text>
+            <CoupleArt size={180} />
             <Text style={s.h1}>{register ? 'Buat akun' : 'Selamat datang'}</Text>
           </View>
           <Card>

@@ -1,18 +1,15 @@
 # Dating Budget & Expense Tracker for Couples
 
-Sudah ada: database, login/daftar, Couple Code, transaksi (tambah, ubah, hapus, cari, filter), dashboard, Dating Wallet dasar.
-Belum ada: kalender & budget planner, laporan & PDF, notifikasi, WhatsApp & AI, invitation link.
+Fitur: akun dan Couple Code/link undangan, transaksi, kalender dan budget planner, Dating Wallet, laporan + PDF, notifikasi, catat lewat WhatsApp (teks, struk, suara).
+Konfigurasi layanan luar ada di **docs/panduan.md**.
 
 ## Struktur folder
-- supabase/migrations/0001_schema.sql : tabel dan relasi
-- supabase/migrations/0002_logic.sql  : fungsi, trigger, Row Level Security, view saldo
-- supabase/tests/                     : tes aturan privasi dan saldo
-- docs/database.md                    : diagram relasi
-
-## Pasang di Supabase
-1. Buat akun di https://supabase.com lalu "New project" (region Singapore).
-2. Buka SQL Editor, jalankan isi 0001_schema.sql, lalu 0002_logic.sql (urutan penting).
-3. Jangan jalankan file di folder tests pada Supabase; itu khusus PostgreSQL lokal yang kosong.
+- mobile/               : aplikasi Android (Expo + TypeScript)
+- supabase/migrations/  : skema, aturan keamanan, notifikasi
+- supabase/functions/   : backend WhatsApp, AI, push, undangan
+- supabase/tests/       : tes database dan backend
+- docs/                 : panduan dan relasi database
+- .github/workflows/    : tes, build APK, deploy backend
 
 ## Ambil APK
 1. Di GitHub buka tab **Actions**, pilih run "Build APK Android" terbaru yang hijau.

@@ -4,8 +4,11 @@ import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native'
 import { Button, Card, ErrorText, ExpenseRow, s } from '../components/ui';
 import { supabase } from '../lib/supabase';
 import { formatRupiah } from '../lib/money';
-import { friendlyError, monthLabel, monthRange, type Contribution, type Expense } from '../lib/data';
+import { dateLabel, friendlyError, monthLabel, monthRange, type Contribution, type Expense } from '../lib/data';
 import { useApp } from '../session';
+import { fetchPlans, type Plan } from '../lib/plans';
+import { FadeIn } from '../components/art';
+import { Progress } from './PlanDetail';
 import { C } from '../theme';
 
 export function HomeScreen() {
@@ -16,6 +19,7 @@ export function HomeScreen() {
   const [balance, setBalance] = useState(0);
   const [contribs, setContribs] = useState<Contribution[]>([]);
   const [error, setError] = useState('');
+  const [upcoming, setUpcoming] = useState<Plan | null>(null);
 
   const load = useCallback(async () => {
     const { start, end } = monthRange(0);
@@ -30,6 +34,11 @@ export function HomeScreen() {
     setError('');
     setMonth(m.data as Expense[]); setRecent(r.data as Expense[]);
     setBalance(w.data![0]?.balance ?? 0); setContribs(c.data as Contribution[]);
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    try {
+      const plans = await fetchPlans(today, new Date(today.getTime() + 180 * 86400000));
+      setUpcoming(plans.find((p) => !p.completed_at) ?? null);
+    } catch (e) { setError(friendlyError(e as Error)); }
   }, []);
 
   useFocusEffect(useCallback(() => { load(); }, [load, version]));
@@ -44,7 +53,10 @@ export function HomeScreen() {
           <Text style={s.h1}>Hai, {me?.name ?? ''} 👋</Text>
           <Text style={s.muted}>{monthLabel(new Date())}</Text>
         </View>
-        <Pressable onPress={() => nav.navigate('Profile')}><Text style={{ fontSize: 32 }}>⚙️</Text></Pressable>
+        <View style={{ flexDirection: 'row', gap: 14 }}>
+          <Pressable onPress={() => nav.navigate('Notifications')}><Text style={{ fontSize: 30 }}>🔔</Text></Pressable>
+          <Pressable onPress={() => nav.navigate('Profile')}><Text style={{ fontSize: 30 }}>⚙️</Text></Pressable>
+        </View>
       </View>
       <ErrorText>{appError ?? error}</ErrorText>
 
@@ -71,6 +83,24 @@ export function HomeScreen() {
       </View>
 
       <Button title="＋ Catat pengeluaran" onPress={() => nav.navigate('ExpenseForm')} />
+
+      {coupleId && (
+        <FadeIn>
+          <Card>
+            <Text style={s.h2}>Upcoming Date 🗓️</Text>
+            {upcoming ? (
+              <Pressable onPress={() => nav.navigate('PlanDetail', { id: upcoming.id })} style={{ gap: 6 }}>
+                <Text style={{ color: C.text, fontWeight: '600' }}>{upcoming.title} · {dateLabel(new Date(upcoming.starts_at))}</Text>
+                <Progress actual={upcoming.actual} planned={upcoming.planned} />
+              </Pressable>
+            ) : <Text style={s.muted}>Belum ada jadwal.</Text>}
+          </Card>
+        </FadeIn>
+      )}
+      <View style={{ flexDirection: 'row', gap: 12 }}>
+        <View style={{ flex: 1 }}><Button kind="ghost" title="📅 Kalender" onPress={() => nav.navigate('Calendar')} /></View>
+        <View style={{ flex: 1 }}><Button kind="ghost" title="📊 Laporan" onPress={() => nav.navigate('Reports')} /></View>
+      </View>
 
       <Card>
         <Text style={s.h2}>Transaksi terbaru</Text>
