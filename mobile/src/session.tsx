@@ -1,0 +1,81 @@
+import type { Session } from '@supabase/supabase-js';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { supabase } from './lib/supabase';
+import { friendlyError, type Member } from './lib/data';
+
+type State = {
+  session: Session | null;
+  loading: boolean;
+  userId: string;
+  coupleId: string | null;
+  coupleCode: string | null;
+  members: Member[];
+  error: string | null;
+  version: number;          // naik setiap data berubah, layar memuat ulang
+  refresh: () => Promise<void>;
+};
+
+const Ctx = createContext<State>(null as unknown as State);
+export const useApp = () => useContext(Ctx);
+
+export function SessionProvider({ children }: { children: React.ReactNode }) {
+  const [session, setSession] = useState<Session | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [loadedFor, setLoadedFor] = useState('');
+  const [couple, setCouple] = useState<{ id: string | null; code: string | null; members: Member[] }>({ id: null, code: null, members: [] });
+  const [error, setError] = useState<string | null>(null);
+  const [version, setVersion] = useState(0);
+  const userId = session?.user.id ?? '';
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => { setSession(data.session); setAuthReady(true); });
+    const { data } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
+    return () => data.subscription.unsubscribe();
+  }, []);
+
+  const refresh = useCallback(async () => {
+    if (!userId) { setCouple({ id: null, code: null, members: [] }); return; }
+    const [m, c, p] = await Promise.all([
+      supabase.from('couple_members').select('user_id, couple_id, monthly_target'),
+      supabase.from('couples').select('id, code'),
+      supabase.from('profiles').select('id, display_name'),
+    ]);
+    const failed = m.error ?? c.error ?? p.error;
+    if (failed) {
+      setError(friendlyError(failed));
+    } else {
+      setError(null);
+      const names = new Map(p.data!.map((x) => [x.id, x.display_name as string]));
+      // Pengguna tanpa pasangan tetap perlu namanya sendiri.
+      const members: Member[] = m.data!.length
+        ? m.data!.map((x) => ({ user_id: x.user_id, name: names.get(x.user_id) ?? 'Pasangan', monthly_target: x.monthly_target }))
+        : [{ user_id: userId, name: names.get(userId) ?? 'Kamu', monthly_target: 0 }];
+      setCouple({ id: c.data![0]?.id ?? null, code: c.data![0]?.code ?? null, members });
+    }
+    setLoadedFor(userId);
+    setVersion((v) => v + 1);
+  }, [userId]);
+
+  useEffect(() => { refresh(); }, [refresh]);
+
+  // Sinkronisasi real-time: muat ulang saat pasangan mengubah data.
+  useEffect(() => {
+    if (!userId) return;
+    const channel = supabase.channel(`sync-${userId}`);
+    for (const table of ['expenses', 'wallet_contributions', 'couple_members']) {
+      channel.on('postgres_changes', { event: '*', schema: 'public', table }, () => {
+        if (table === 'couple_members') refresh();
+        else setVersion((v) => v + 1);
+      });
+    }
+    channel.subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, [userId, refresh]);
+
+  const loading = !authReady || (!!userId && loadedFor !== userId);
+  return (
+    <Ctx.Provider value={{ session, loading, userId, coupleId: couple.id, coupleCode: couple.code, members: couple.members, error, version, refresh }}>
+      {children}
+    </Ctx.Provider>
+  );
+}

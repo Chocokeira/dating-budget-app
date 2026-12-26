@@ -1,0 +1,81 @@
+\set ON_ERROR_STOP on
+insert into auth.users values
+ ('00000000-0000-0000-0000-00000000000a','a@x.id','{"display_name":"A"}'),
+ ('00000000-0000-0000-0000-00000000000b','b@x.id','{"display_name":"B"}'),
+ ('00000000-0000-0000-0000-00000000000c','c@x.id','{"display_name":"C"}');
+
+-- helper tes
+create function expect_error(q text) returns void language plpgsql as $$
+begin
+  begin execute q; exception when others then raise notice 'OK ditolak: %', sqlerrm; return; end;
+  raise exception 'GAGAL, seharusnya ditolak: %', q;
+end $$;
+grant execute on function expect_error(text) to authenticated, anon;
+create function check_eq(label text, got bigint, want bigint) returns void language plpgsql as $$
+begin
+  if got is distinct from want then raise exception 'GAGAL %: % <> %', label, got, want; end if;
+  raise notice 'OK %', label;
+end $$;
+grant execute on function check_eq(text,bigint,bigint) to authenticated;
+create table t(code text, plan uuid, act uuid); grant all on t to authenticated;
+
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+insert into t(code) select create_couple();
+select expect_error($$select create_couple()$$);
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
+select join_couple((select lower(code) from t)) is not null;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
+select expect_error(format('select join_couple(%L)', (select code from t)));
+
+-- Kontribusi 300rb + 500rb, lalu dating 150rb
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+insert into wallet_contributions(couple_id, amount) values (current_couple_id(), 300000);
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
+insert into wallet_contributions(couple_id, amount) values (current_couple_id(), 500000);
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+insert into expenses(type, couple_id, name, amount, client_request_id)
+  values ('dating', current_couple_id(), 'Makan', 150000, '11111111-1111-1111-1111-111111111111');
+select check_eq('saldo 800rb-150rb', (select balance from wallet_balances), 650000);
+select expect_error($$insert into expenses(type,couple_id,name,amount,client_request_id) values ('dating',current_couple_id(),'Makan',150000,'11111111-1111-1111-1111-111111111111')$$);
+insert into expenses(type, name, amount) values ('personal','Bensin',50000);
+select check_eq('personal tidak mengurangi saldo', (select balance from wallet_balances), 650000);
+
+-- Pasangan melihat dating, tidak melihat personal
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
+select check_eq('B hanya melihat 1 transaksi dating', (select count(*) from expenses), 1);
+select expect_error($$update expenses set type='personal', couple_id=null$$);
+update expenses set amount = 200000;
+select check_eq('saldo setelah edit', (select balance from wallet_balances), 600000);
+delete from expenses;
+select check_eq('saldo setelah hapus', (select balance from wallet_balances), 800000);
+
+-- Orang luar tidak melihat apa pun dan tidak bisa menyusup
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
+select check_eq('C tidak melihat transaksi', (select count(*) from expenses), 0);
+select check_eq('C tidak melihat kontribusi', (select count(*) from wallet_contributions), 0);
+select check_eq('C tidak melihat saldo', (select count(*) from wallet_balances), 0);
+select check_eq('C hanya melihat profilnya', (select count(*) from profiles), 1);
+reset role;
+create table leak(id uuid); insert into leak select id from couples; grant select on leak to authenticated;
+set role authenticated;
+select expect_error($$insert into expenses(type,couple_id,name,amount) select 'dating',id,'x',1 from leak$$);
+select expect_error($$insert into wallet_contributions(couple_id,amount) select id,1 from leak$$);
+select expect_error($$insert into couple_members(user_id,couple_id) select auth.uid(),id from leak$$);
+select expect_error($$select * from whatsapp_inbox$$);
+
+-- Planned vs actual
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+with p as (insert into date_plans(couple_id,title,starts_at) values (current_couple_id(),'Malam Minggu',now()) returning id)
+update t set plan = p.id from p;
+with a as (insert into date_activities(plan_id,name,planned_amount) select plan,'Dinner',100000 from t returning id)
+update t set act = a.id from a;
+insert into expenses(type,couple_id,name,amount,activity_id) select 'dating',current_couple_id(),'Dinner',120000,act from t;
+select check_eq('overbudget -20rb', (select remaining from activity_budgets), -20000);
+select expect_error($$insert into expenses(type,name,amount) values ('personal','nol',0)$$);
+
+set role anon;
+select expect_error($$select * from expenses$$);
+select expect_error($$select create_couple()$$);
+reset role;
+\echo SEMUA TES LULUS
