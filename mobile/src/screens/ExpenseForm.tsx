@@ -10,7 +10,7 @@ import { CATEGORIES, METHODS, dateLabel, friendlyError, timeLabel, type Category
 import { useApp } from '../session';
 
 export function ExpenseFormScreen() {
-  const nav = useNavigation();
+  const nav = useNavigation<any>();
   const old = (useRoute().params as { expense?: Expense } | undefined)?.expense;
   const { userId, coupleId, members } = useApp();
   const [requestId] = useState(() => Crypto.randomUUID());
@@ -27,6 +27,25 @@ export function ExpenseFormScreen() {
   const [error, setError] = useState('');
   const parsed = parseAmount(amount);
   const canChangeType = !old || old.created_by === userId;
+
+  function needPartner() {
+    Alert.alert('Belum terhubung dengan pasangan',
+      'Pengeluaran Dating baru bisa dicatat setelah akun terhubung. Sementara ini tersimpan sebagai Personal.', [
+        { text: 'Nanti', style: 'cancel' },
+        { text: 'Hubungkan', onPress: () => nav.navigate('Profile') },
+      ]);
+  }
+
+  function pickType(next: ExpenseType) {
+    if (next === 'dating' && !coupleId) return needPartner();
+    setType(next);
+  }
+
+  // Kategori "Dating" otomatis memilih jenis Dating; masih bisa diganti lagi.
+  function pickCategory(next: Category) {
+    setCategory(next);
+    if (next === 'dating' && canChangeType) pickType('dating');
+  }
 
   async function save() {
     if (!name.trim()) return setError('Isi nama pengeluaran.');
@@ -73,10 +92,10 @@ export function ExpenseFormScreen() {
           onValueChange={(_e, d) => { setPicker(null); setDate(d); }}
           onDismiss={() => setPicker(null)} />
       )}
-      {coupleId && canChangeType && (
+      {canChangeType && (
         <>
           <Text style={s.label}>Jenis</Text>
-          <Chips value={type} onChange={setType} options={[{ value: 'personal', label: '🔒 Personal' }, { value: 'dating', label: '💞 Dating' }]} />
+          <Chips value={type} onChange={pickType} options={[{ value: 'personal', label: '🔒 Personal' }, { value: 'dating', label: '💞 Dating' }]} />
         </>
       )}
       {type === 'dating' && (
@@ -86,7 +105,7 @@ export function ExpenseFormScreen() {
         </>
       )}
       <Text style={s.label}>Kategori</Text>
-      <Chips value={category} onChange={setCategory} options={(Object.keys(CATEGORIES) as Category[]).map((k) => ({ value: k, label: `${CATEGORIES[k].emoji} ${CATEGORIES[k].label}` }))} />
+      <Chips value={category} onChange={pickCategory} options={(Object.keys(CATEGORIES) as Category[]).map((k) => ({ value: k, label: `${CATEGORIES[k].emoji} ${CATEGORIES[k].label}` }))} />
       <Text style={s.label}>Metode pembayaran</Text>
       <Chips value={method} onChange={setMethod} options={(Object.keys(METHODS) as Method[]).map((k) => ({ value: k, label: METHODS[k] }))} />
       <Field label="Catatan (opsional)" value={note} onChangeText={setNote} multiline />
