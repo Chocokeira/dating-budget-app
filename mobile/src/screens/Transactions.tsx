@@ -49,13 +49,13 @@ export function TransactionsScreen() {
             <Text style={s.h2}>{monthLabel(monthRange(offset).start)}</Text>
             <Button kind="ghost" title="  ›  " onPress={() => setOffset(offset + 1)} />
           </View>
-          <Field label="Cari" value={query} onChangeText={setQuery} placeholder="Nama atau catatan" />
-          <Chips value={type} onChange={setType} options={[{ value: 'all', label: 'Semua' }, { value: 'personal', label: 'Personal' }, { value: 'dating', label: 'Dating' }]} />
+          <Field label="Search" value={query} onChangeText={setQuery} placeholder="Name or note" />
+          <Chips value={type} onChange={setType} options={[{ value: 'all', label: 'All' }, { value: 'personal', label: 'Personal' }, { value: 'dating', label: 'Dating' }]} />
           <Chips value={category} onChange={setCategory}
-            options={[{ value: 'all', label: 'Semua kategori' }, ...(Object.keys(CATEGORIES) as Category[]).map((k) => ({ value: k, label: `${CATEGORIES[k].emoji} ${CATEGORIES[k].label}` }))]} />
+            options={[{ value: 'all', label: 'All categories' }, ...(Object.keys(CATEGORIES) as Category[]).map((k) => ({ value: k, label: `${CATEGORIES[k].emoji} ${CATEGORIES[k].label}` }))]} />
           <ErrorText>{error}</ErrorText>
-          <Text style={s.muted}>{shown.length} transaksi · {formatRupiah(shown.reduce((a, e) => a + e.amount, 0))}</Text>
-          <Button title="＋ Catat pengeluaran" onPress={() => nav.navigate('ExpenseForm')} />
+          <Text style={s.muted}>{shown.length} transactions · {formatRupiah(shown.reduce((a, e) => a + e.amount, 0))}</Text>
+          <Button title="＋ Add expense" onPress={() => nav.navigate('ExpenseForm')} />
         </View>
       }
     />

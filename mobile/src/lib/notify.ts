@@ -11,7 +11,7 @@ let pushToken: string | null = null;
 export const hasPush = () => pushToken !== null;
 
 export async function setupNotifications(): Promise<boolean> {
-  await Notifications.setNotificationChannelAsync('default', { name: 'Umum', importance: Notifications.AndroidImportance.DEFAULT });
+  await Notifications.setNotificationChannelAsync('default', { name: 'General', importance: Notifications.AndroidImportance.DEFAULT });
   const perm = await Notifications.requestPermissionsAsync();
   if (!perm.granted) return false;
   try {
@@ -47,7 +47,7 @@ export async function scheduleDateReminders() {
   for (const p of plans.filter((x) => !x.completed_at).slice(0, 20)) {
     const d = new Date(p.starts_at);
     const morning = (plus: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + plus, 8);
-    if (prefs.data?.date_reminder !== false) await at(morning(-1), 'Besok ada jadwal dating', p.title);
-    if (prefs.data?.budget_day !== false) await at(morning(0), 'Hari ini dating 💕', `${p.title} · budget ${formatRupiah(p.planned)}`);
+    if (prefs.data?.date_reminder !== false) await at(morning(-1), 'You have a date tomorrow', p.title);
+    if (prefs.data?.budget_day !== false) await at(morning(0), 'Date day 💕', `${p.title} · budget ${formatRupiah(p.planned)}`);
   }
 }

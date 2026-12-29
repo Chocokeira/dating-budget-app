@@ -1,6 +1,6 @@
 import React, { useRef } from 'react';
 import { ActivityIndicator, Animated, Pressable, StyleSheet, Text, TextInput, View, type TextInputProps, type ViewStyle } from 'react-native';
-import { C, shadow } from '../theme';
+import { C, THEMES, shadow, type ThemeName } from '../theme';
 import { CATEGORIES, dateLabel, type Expense } from '../lib/data';
 import { formatRupiah } from '../lib/money';
 
@@ -16,7 +16,7 @@ export function Button({ title, onPress, busy, kind = 'primary' }: { title: stri
       <Pressable disabled={busy} onPress={onPress} onPressIn={() => to(0.96)} onPressOut={() => to(1)}
         style={[s.button, kind === 'ghost' && { backgroundColor: C.lavenderSoft }, kind === 'danger' && { backgroundColor: C.pinkSoft }]}>
         {busy ? <ActivityIndicator color={kind === 'primary' ? '#fff' : C.pink} />
-          : <Text style={[s.buttonText, kind === 'ghost' && { color: C.lavender }, kind === 'danger' && { color: C.danger }]}>{title}</Text>}
+          : <Text style={[s.buttonText, kind === 'ghost' && { color: C.accentText }, kind === 'danger' && { color: C.danger }]}>{title}</Text>}
       </Pressable>
     </Animated.View>
   );
@@ -59,13 +59,13 @@ export function ExpenseRow({ item, onPress }: { item: Expense; onPress: () => vo
 export const ErrorText = ({ children }: { children?: string | null }) =>
   children ? <Text style={{ color: C.danger }}>{children}</Text> : null;
 
-export const s = StyleSheet.create({
+const makeStyles = () => StyleSheet.create({
   screen: { padding: 16, gap: 12, paddingBottom: 32 },
   card: { backgroundColor: C.card, borderRadius: 22, padding: 16, gap: 10, ...shadow },
   button: { backgroundColor: C.pink, borderRadius: 18, paddingVertical: 14, alignItems: 'center' },
   buttonText: { color: '#fff', fontWeight: '700', fontSize: 16 },
   label: { color: C.muted, fontSize: 13, fontWeight: '600' },
-  input: { backgroundColor: '#fff', borderWidth: 1, borderColor: C.pinkSoft, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 12, color: C.text, fontSize: 16 },
+  input: { backgroundColor: C.card, borderWidth: 1, borderColor: C.pinkSoft, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 12, color: C.text, fontSize: 16 },
   chip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 16, backgroundColor: C.pinkSoft },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 },
   icon: { width: 44, height: 44, borderRadius: 16, backgroundColor: C.lavenderSoft, alignItems: 'center', justifyContent: 'center' },
@@ -73,3 +73,10 @@ export const s = StyleSheet.create({
   h2: { fontSize: 16, fontWeight: '700', color: C.text },
   muted: { color: C.muted },
 });
+
+export const s = makeStyles();
+
+export function applyTheme(name: ThemeName) {
+  Object.assign(C, THEMES[name]);
+  Object.assign(s, makeStyles());
+}

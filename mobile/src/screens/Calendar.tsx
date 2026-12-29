@@ -27,8 +27,8 @@ export function CalendarScreen() {
   }, [offset, version]));
 
   if (!coupleId) {
-    return <View style={s.screen}><Card><Text style={s.h2}>Kalender dating butuh pasangan 💞</Text>
-      <Button title="Hubungkan pasangan" onPress={() => nav.navigate('Profile')} /></Card></View>;
+    return <View style={s.screen}><Card><Text style={s.h2}>The date calendar needs a partner 💞</Text>
+      <Button title="Connect partner" onPress={() => nav.navigate('Profile')} /></Card></View>;
   }
 
   const lead = (start.getDay() + 6) % 7;
@@ -47,7 +47,7 @@ export function CalendarScreen() {
           <Button kind="ghost" title="  ›  " onPress={() => move(1)} />
         </View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
-          {['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'].map((d) => <Text key={d} style={[s.muted, { width: '14.28%', textAlign: 'center' }]}>{d}</Text>)}
+          {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => <Text key={d} style={[s.muted, { width: '14.28%', textAlign: 'center' }]}>{d}</Text>)}
           {cells.map((n, i) => {
             if (!n) return <View key={i} style={{ width: '14.28%' }} />;
             const date = new Date(start.getFullYear(), start.getMonth(), n);
@@ -71,11 +71,11 @@ export function CalendarScreen() {
           <Card>
             <Text style={s.h2}>{p.title}{p.completed_at ? ' ✅' : ''}</Text>
             <Text style={s.muted}>{timeLabel(new Date(p.starts_at))}{p.location ? ` · ${p.location}` : ''}</Text>
-            <Text style={{ color: C.text }}>Terpakai {formatRupiah(p.actual)} dari {formatRupiah(p.planned)}</Text>
+            <Text style={{ color: C.text }}>Spent {formatRupiah(p.actual)} of {formatRupiah(p.planned)}</Text>
           </Card>
         </Pressable>
       ))}
-      <Button title="＋ Rencanakan dating" onPress={() => nav.navigate('PlanForm', { date: selected.toISOString() })} />
+      <Button title="＋ Plan a date" onPress={() => nav.navigate('PlanForm', { date: selected.toISOString() })} />
     </ScrollView>
   );
 }

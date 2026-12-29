@@ -50,7 +50,7 @@ export function HomeScreen() {
     <ScrollView contentContainerStyle={s.screen} refreshControl={<RefreshControl refreshing={false} onRefresh={refresh} />}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
         <View>
-          <Text style={s.h1}>Hai, {me?.name ?? ''} 👋</Text>
+          <Text style={s.h1}>Hi, {me?.name ?? ''} 👋</Text>
           <Text style={s.muted}>{monthLabel(new Date())}</Text>
         </View>
         <View style={{ flexDirection: 'row', gap: 14 }}>
@@ -62,18 +62,18 @@ export function HomeScreen() {
 
       {coupleId ? (
         <Card style={{ backgroundColor: C.pink }}>
-          <Text style={{ color: '#fff' }}>Saldo Dating Wallet</Text>
+          <Text style={{ color: '#fff' }}>Dating Wallet balance</Text>
           <Text style={{ color: '#fff', fontSize: 32, fontWeight: '800' }}>{formatRupiah(balance)}</Text>
           {members.map((m) => (
             <Text key={m.user_id} style={{ color: '#fff' }}>
-              {m.name}: {formatRupiah(contribs.filter((c) => c.user_id === m.user_id).reduce((a, c) => a + c.amount, 0))} bulan ini
+              {m.name}: {formatRupiah(contribs.filter((c) => c.user_id === m.user_id).reduce((a, c) => a + c.amount, 0))} this month
             </Text>
           ))}
         </Card>
       ) : (
         <Card style={{ backgroundColor: C.peach }}>
-          <Text style={s.h2}>Hubungkan pasanganmu 💞</Text>
-          <Button title="Hubungkan sekarang" onPress={() => nav.navigate('Profile')} />
+          <Text style={s.h2}>Connect your partner 💞</Text>
+          <Button title="Connect now" onPress={() => nav.navigate('Profile')} />
         </Card>
       )}
 
@@ -82,7 +82,7 @@ export function HomeScreen() {
         <Card style={{ flex: 1 }}><Text style={s.muted}>💞 Dating</Text><Text style={s.h2}>{formatRupiah(total('dating'))}</Text></Card>
       </View>
 
-      <Button title="＋ Catat pengeluaran" onPress={() => nav.navigate('ExpenseForm')} />
+      <Button title="＋ Add expense" onPress={() => nav.navigate('ExpenseForm')} />
 
       {coupleId && (
         <FadeIn>
@@ -93,18 +93,18 @@ export function HomeScreen() {
                 <Text style={{ color: C.text, fontWeight: '600' }}>{upcoming.title} · {dateLabel(new Date(upcoming.starts_at))}</Text>
                 <Progress actual={upcoming.actual} planned={upcoming.planned} />
               </Pressable>
-            ) : <Text style={s.muted}>Belum ada jadwal.</Text>}
+            ) : <Text style={s.muted}>Nothing planned yet.</Text>}
           </Card>
         </FadeIn>
       )}
       <View style={{ flexDirection: 'row', gap: 12 }}>
-        <View style={{ flex: 1 }}><Button kind="ghost" title="📅 Kalender" onPress={() => nav.navigate('Calendar')} /></View>
-        <View style={{ flex: 1 }}><Button kind="ghost" title="📊 Laporan" onPress={() => nav.navigate('Reports')} /></View>
+        <View style={{ flex: 1 }}><Button kind="ghost" title="📅 Calendar" onPress={() => nav.navigate('Calendar')} /></View>
+        <View style={{ flex: 1 }}><Button kind="ghost" title="📊 Reports" onPress={() => nav.navigate('Reports')} /></View>
       </View>
 
       <Card>
-        <Text style={s.h2}>Transaksi terbaru</Text>
-        {recent.length === 0 && <Text style={s.muted}>Belum ada transaksi.</Text>}
+        <Text style={s.h2}>Recent transactions</Text>
+        {recent.length === 0 && <Text style={s.muted}>No transactions yet.</Text>}
         {recent.map((e) => <ExpenseRow key={e.id} item={e} onPress={() => nav.navigate('ExpenseForm', { expense: e })} />)}
       </Card>
     </ScrollView>

@@ -49,8 +49,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       const names = new Map(p.data!.map((x) => [x.id, x.display_name as string]));
       // Pengguna tanpa pasangan tetap perlu namanya sendiri.
       const members: Member[] = m.data!.length
-        ? m.data!.map((x) => ({ user_id: x.user_id, name: names.get(x.user_id) ?? 'Pasangan', monthly_target: x.monthly_target }))
-        : [{ user_id: userId, name: names.get(userId) ?? 'Kamu', monthly_target: 0 }];
+        ? m.data!.map((x) => ({ user_id: x.user_id, name: names.get(x.user_id) ?? 'Partner', monthly_target: x.monthly_target }))
+        : [{ user_id: userId, name: names.get(userId) ?? 'You', monthly_target: 0 }];
       setCouple({ id: c.data![0]?.id ?? null, code: c.data![0]?.code ?? null, members });
     }
     setLoadedFor(userId);

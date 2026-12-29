@@ -40,8 +40,8 @@ export function PlanFormScreen() {
 
   async function save() {
     const used = rows.filter((r) => r.name.trim() || r.amount.trim());
-    if (!title.trim()) return setError('Isi nama kegiatan dating.');
-    if (used.some((r) => !r.name.trim() || value(r) === null)) return setError('Setiap aktivitas perlu nama dan nominal yang jelas (contoh: 50rb).');
+    if (!title.trim()) return setError('Enter a name for the date.');
+    if (used.some((r) => !r.name.trim() || value(r) === null)) return setError('Each activity needs a name and a clear amount (e.g. 50k).');
     setBusy(true); setError('');
     const plan = await supabase.from('date_plans').upsert({
       id: planId, couple_id: coupleId, title: title.trim(), starts_at: date.toISOString(),
@@ -61,26 +61,26 @@ export function PlanFormScreen() {
 
   return (
     <ScrollView contentContainerStyle={s.screen} keyboardShouldPersistTaps="handled">
-      <Field label="Nama kegiatan" value={title} onChangeText={setTitle} maxLength={100} placeholder="Malam Minggu" />
+      <Field label="Date name" value={title} onChangeText={setTitle} maxLength={100} placeholder="Saturday night" />
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <Button kind="ghost" title={`  📅 ${dateLabel(date)}  `} onPress={() => setPicker('date')} />
         <Button kind="ghost" title={`  🕒 ${timeLabel(date)}  `} onPress={() => setPicker('time')} />
       </View>
       {picker && <DateTimePicker value={date} mode={picker} is24Hour
         onValueChange={(_e, d) => { setPicker(null); setDate(d); }} onDismiss={() => setPicker(null)} />}
-      <Field label="Lokasi" value={location} onChangeText={setLocation} />
+      <Field label="Location" value={location} onChangeText={setLocation} />
       {rows.map((r, i) => (
         <Card key={r.id}>
-          <Field label={`Aktivitas ${i + 1}`} value={r.name} onChangeText={(v) => edit(r.id, { name: v })} maxLength={100} placeholder="Dinner" />
-          <Field label="Budget" value={r.amount} onChangeText={(v) => edit(r.id, { amount: v })} placeholder="100rb" />
-          <Button kind="danger" title="Hapus aktivitas" onPress={() => setRows(rows.filter((x) => x.id !== r.id))} />
+          <Field label={`Activity ${i + 1}`} value={r.name} onChangeText={(v) => edit(r.id, { name: v })} maxLength={100} placeholder="Dinner" />
+          <Field label="Budget" value={r.amount} onChangeText={(v) => edit(r.id, { amount: v })} placeholder="100k" />
+          <Button kind="danger" title="Remove activity" onPress={() => setRows(rows.filter((x) => x.id !== r.id))} />
         </Card>
       ))}
-      <Button kind="ghost" title="＋ Tambah aktivitas" onPress={() => setRows([...rows, { id: Crypto.randomUUID(), name: '', amount: '' }])} />
-      <Field label="Catatan rencana" value={note} onChangeText={setNote} multiline />
+      <Button kind="ghost" title="＋ Add activity" onPress={() => setRows([...rows, { id: Crypto.randomUUID(), name: '', amount: '' }])} />
+      <Field label="Plan notes" value={note} onChangeText={setNote} multiline />
       <Text style={s.h2}>Total budget: {formatRupiah(total)}</Text>
       <ErrorText>{error}</ErrorText>
-      <Button title="Simpan rencana" onPress={save} busy={busy} />
+      <Button title="Save plan" onPress={save} busy={busy} />
     </ScrollView>
   );
 }

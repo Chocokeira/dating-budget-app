@@ -36,14 +36,14 @@ export function WalletScreen() {
   if (!coupleId) {
     return (
       <View style={s.screen}>
-        <Card><Text style={s.h2}>Dating Wallet butuh pasangan 💞</Text><Button title="Hubungkan pasangan" onPress={() => nav.navigate('Profile')} /></Card>
+        <Card><Text style={s.h2}>Dating Wallet needs a partner 💞</Text><Button title="Connect partner" onPress={() => nav.navigate('Profile')} /></Card>
       </View>
     );
   }
 
   async function addTopUp() {
     const amount = parseAmount(topUp);
-    if (!amount) return setError('Nominal belum jelas. Contoh: 300rb.');
+    if (!amount) return setError('Amount is unclear. Try 300k.');
     setBusy(true);
     const { error: e } = await supabase.from('wallet_contributions').insert({ couple_id: coupleId, amount, client_request_id: requestId });
     setBusy(false);
@@ -53,15 +53,15 @@ export function WalletScreen() {
 
   async function saveTarget() {
     const amount = target.trim() === '0' ? 0 : parseAmount(target);
-    if (amount === null) return setError('Nominal target belum jelas.');
+    if (amount === null) return setError('Target amount is unclear.');
     const { error: e } = await supabase.rpc('set_monthly_target', { p_amount: amount });
     if (e) return setError(friendlyError(e));
     setTarget(''); refresh();
   }
 
-  const remove = (c: Contribution) => Alert.alert('Hapus kontribusi?', formatRupiah(c.amount), [
-    { text: 'Batal', style: 'cancel' },
-    { text: 'Hapus', style: 'destructive', onPress: async () => {
+  const remove = (c: Contribution) => Alert.alert('Delete contribution?', formatRupiah(c.amount), [
+    { text: 'Cancel', style: 'cancel' },
+    { text: 'Delete', style: 'destructive', onPress: async () => {
       const { error: e } = await supabase.from('wallet_contributions').delete().eq('id', c.id);
       if (e) setError(friendlyError(e)); else load();
     } },
@@ -71,18 +71,18 @@ export function WalletScreen() {
   const thisMonth = (id: string) => history
     .filter((c) => c.user_id === id && new Date(c.contributed_at).getMonth() === now.getMonth() && new Date(c.contributed_at).getFullYear() === now.getFullYear())
     .reduce((a, c) => a + c.amount, 0);
-  const nameOf = (id: string) => members.find((m) => m.user_id === id)?.name ?? 'Pasangan';
+  const nameOf = (id: string) => members.find((m) => m.user_id === id)?.name ?? 'Partner';
 
   return (
     <ScrollView contentContainerStyle={s.screen} keyboardShouldPersistTaps="handled">
       <Card style={{ backgroundColor: C.lavender }}>
-        <Text style={{ color: '#fff' }}>Saldo (anggaran virtual, bukan uang sungguhan)</Text>
+        <Text style={{ color: '#fff' }}>Balance (virtual budget, not real money)</Text>
         <Text style={{ color: '#fff', fontSize: 32, fontWeight: '800' }}>{formatRupiah(totals.balance)}</Text>
-        <Text style={{ color: '#fff' }}>Masuk {formatRupiah(totals.total_in)} · Terpakai {formatRupiah(totals.total_out)}</Text>
+        <Text style={{ color: '#fff' }}>In {formatRupiah(totals.total_in)} · Spent {formatRupiah(totals.total_out)}</Text>
       </Card>
       <ErrorText>{error}</ErrorText>
       <Card>
-        <Text style={s.h2}>Kontribusi bulan ini</Text>
+        <Text style={s.h2}>This month's contributions</Text>
         {members.map((m) => {
           const paid = thisMonth(m.user_id);
           const pct = m.monthly_target ? Math.min(100, (paid / m.monthly_target) * 100) : 0;
@@ -97,18 +97,18 @@ export function WalletScreen() {
         })}
       </Card>
       <Card>
-        <Field label="Top-up" value={topUp} onChangeText={setTopUp} placeholder="300rb" />
-        <Button title="Tambah saldo" onPress={addTopUp} busy={busy} />
-        <Field label="Target bulananmu" value={target} onChangeText={setTarget} placeholder="500rb" />
-        <Button kind="ghost" title="Simpan target" onPress={saveTarget} />
+        <Field label="Top-up" value={topUp} onChangeText={setTopUp} placeholder="300k" />
+        <Button title="Add funds" onPress={addTopUp} busy={busy} />
+        <Field label="Your monthly target" value={target} onChangeText={setTarget} placeholder="500k" />
+        <Button kind="ghost" title="Save target" onPress={saveTarget} />
       </Card>
       <Card>
-        <Text style={s.h2}>Riwayat kontribusi</Text>
-        {history.length === 0 && <Text style={s.muted}>Belum ada kontribusi.</Text>}
+        <Text style={s.h2}>Contribution history</Text>
+        {history.length === 0 && <Text style={s.muted}>No contributions yet.</Text>}
         {history.map((c) => (
           <View key={c.id} style={[s.row, { justifyContent: 'space-between' }]}>
             <Text style={{ color: C.text }}>{nameOf(c.user_id)} · {dateLabel(new Date(c.contributed_at))}{'\n'}<Text style={{ fontWeight: '700' }}>{formatRupiah(c.amount)}</Text></Text>
-            {c.user_id === userId && <Text style={{ color: C.danger }} onPress={() => remove(c)}>Hapus</Text>}
+            {c.user_id === userId && <Text style={{ color: C.danger }} onPress={() => remove(c)}>Delete</Text>}
           </View>
         ))}
       </Card>

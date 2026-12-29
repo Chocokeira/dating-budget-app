@@ -11,9 +11,9 @@ import { useApp } from '../session';
 import { C } from '../theme';
 
 const PREFS = {
-  date_reminder: 'Pengingat jadwal dating', budget_day: 'Budget di hari dating', budget_80: 'Budget terpakai 80%',
-  over_budget: 'Overbudget', low_wallet: 'Saldo wallet hampir habis', contribution_reminder: 'Pengingat kontribusi bulanan',
-  monthly_summary: 'Ringkasan bulanan',
+  date_reminder: 'Date reminders', budget_day: 'Budget on date day', budget_80: '80% of budget used',
+  over_budget: 'Overbudget', low_wallet: 'Low wallet balance', contribution_reminder: 'Monthly contribution reminder',
+  monthly_summary: 'Monthly summary',
 } as const;
 
 export function NotificationSettings() {
@@ -38,17 +38,17 @@ export function NotificationSettings() {
   if (!prefs) return <ErrorText>{error}</ErrorText>;
   return (
     <Card>
-      <Text style={s.h2}>Notifikasi</Text>
+      <Text style={s.h2}>Notifications</Text>
       {Object.entries(PREFS).map(([key, label]) => (
         <View key={key} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <Text style={{ color: C.text, flex: 1 }}>{label}</Text>
           <Switch value={!!prefs[key]} onValueChange={(v) => { save({ [key]: v }); }} trackColor={{ true: C.pink }} />
         </View>
       ))}
-      <Field label={`Batas saldo "hampir habis" (sekarang ${formatRupiah(Number(prefs.low_wallet_threshold))})`} value={limit} onChangeText={setLimit} placeholder="100rb" />
-      <Button kind="ghost" title="Simpan batas" onPress={() => {
+      <Field label={`Low balance limit (now ${formatRupiah(Number(prefs.low_wallet_threshold))})`} value={limit} onChangeText={setLimit} placeholder="100k" />
+      <Button kind="ghost" title="Save limit" onPress={() => {
         const n = parseAmount(limit);
-        if (!n) return setError('Nominal belum jelas.');
+        if (!n) return setError('Amount is unclear.');
         setError(''); setLimit(''); save({ low_wallet_threshold: n });
       }} />
       <ErrorText>{error}</ErrorText>
@@ -77,24 +77,24 @@ export function WhatsAppSettings() {
 
   return (
     <Card>
-      <Text style={s.h2}>Catat lewat WhatsApp</Text>
+      <Text style={s.h2}>Record via WhatsApp</Text>
       {phone ? (
         <>
-          <Text style={{ color: C.text }}>Terhubung dengan +{phone}</Text>
-          <Button kind="danger" title="Putuskan nomor" onPress={async () => {
+          <Text style={{ color: C.text }}>Connected to +{phone}</Text>
+          <Button kind="danger" title="Disconnect number" onPress={async () => {
             const { error: e } = await supabase.from('whatsapp_links').delete().eq('phone', phone);
             if (e) setError(friendlyError(e)); else load();
           }} />
         </>
       ) : code ? (
         <>
-          <Text style={s.muted}>Kirim pesan ini ke nomor bot dari WhatsApp kamu (berlaku 10 menit):</Text>
+          <Text style={s.muted}>Send this message to the bot from your WhatsApp (valid for 10 minutes):</Text>
           <Text selectable style={[s.h1, { color: C.pink }]}>{message}</Text>
-          {!!WHATSAPP_BOT_NUMBER && <Button title="Buka WhatsApp" onPress={() => Linking.openURL(`https://wa.me/${WHATSAPP_BOT_NUMBER}?text=${encodeURIComponent(message)}`)} />}
-          <Button kind="ghost" title="Cek status" onPress={load} />
+          {!!WHATSAPP_BOT_NUMBER && <Button title="Open WhatsApp" onPress={() => Linking.openURL(`https://wa.me/${WHATSAPP_BOT_NUMBER}?text=${encodeURIComponent(message)}`)} />}
+          <Button kind="ghost" title="Check status" onPress={load} />
         </>
       ) : (
-        <Button title="Hubungkan nomor WhatsApp" onPress={createCode} />
+        <Button title="Connect WhatsApp number" onPress={createCode} />
       )}
       <ErrorText>{error}</ErrorText>
     </Card>
@@ -113,7 +113,7 @@ export function NotificationList() {
   return (
     <ScrollView contentContainerStyle={s.screen}>
       <ErrorText>{error}</ErrorText>
-      {!items.length && !error && <Text style={s.muted}>Belum ada notifikasi.</Text>}
+      {!items.length && !error && <Text style={s.muted}>No notifications yet.</Text>}
       {items.map((n) => (
         <Card key={n.id}>
           <Text style={s.h2}>{n.title}</Text>

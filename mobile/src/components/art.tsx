@@ -1,12 +1,13 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, type ViewStyle } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
+import { C } from '../theme';
 
 /** Ilustrasi pasangan buatan sendiri. */
 export function CoupleArt({ size = 220 }: { size?: number }) {
   return (
     <Svg width={size} height={size * 0.8} viewBox="0 0 250 200" style={{ alignSelf: 'center' }}>
-      <Circle cx={125} cy={105} r={90} fill="#FCE3EC" />
+      <Circle cx={125} cy={105} r={90} fill={C.pinkSoft} />
       <Path d="M45 190 Q50 125 88 125 Q126 125 128 190 Z" fill="#9B7EDE" />
       <Path d="M122 190 Q124 125 162 125 Q200 125 205 190 Z" fill="#E4608C" />
       <Circle cx={90} cy={95} r={30} fill="#FFD9C2" />

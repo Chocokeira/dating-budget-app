@@ -31,10 +31,10 @@ export function ExpenseFormScreen() {
   const canChangeType = !old || old.created_by === userId;
 
   function needPartner() {
-    Alert.alert('Belum terhubung dengan pasangan',
-      'Pengeluaran Dating baru bisa dicatat setelah akun terhubung. Sementara ini tersimpan sebagai Personal.', [
-        { text: 'Nanti', style: 'cancel' },
-        { text: 'Hubungkan', onPress: () => nav.navigate('Profile') },
+    Alert.alert('No partner connected yet',
+      'Connect your accounts to record Dating expenses. For now this is saved as Personal.', [
+        { text: 'Later', style: 'cancel' },
+        { text: 'Connect', onPress: () => nav.navigate('Profile') },
       ]);
   }
 
@@ -50,8 +50,8 @@ export function ExpenseFormScreen() {
   }
 
   async function save() {
-    if (!name.trim()) return setError('Isi nama pengeluaran.');
-    if (!parsed) return setError('Nominal belum jelas. Contoh: 50000, 50rb, atau 1,5jt.');
+    if (!name.trim()) return setError('Enter an expense name.');
+    if (!parsed) return setError('Amount is unclear. Try 50000, 50k, or 1.5jt.');
     setBusy(true); setError('');
     const creator = old?.created_by ?? userId;
     const row = {
@@ -66,14 +66,14 @@ export function ExpenseFormScreen() {
       : await supabase.from('expenses').insert({ ...row, client_request_id: requestId, activity_id: type === 'dating' ? preset?.activityId ?? null : null }).select('id');
     setBusy(false);
     if (res.error && res.error.code !== '23505') return setError(friendlyError(res.error)); // 23505 = sudah tersimpan
-    if (old && !res.data?.length) return setError('Transaksi ini sudah tidak ada.');
+    if (old && !res.data?.length) return setError('This transaction no longer exists.');
     nav.goBack();
   }
 
   function remove() {
-    Alert.alert('Hapus transaksi?', `${old!.name} · ${formatRupiah(old!.amount)}`, [
-      { text: 'Batal', style: 'cancel' },
-      { text: 'Hapus', style: 'destructive', onPress: async () => {
+    Alert.alert('Delete transaction?', `${old!.name} · ${formatRupiah(old!.amount)}`, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Delete', style: 'destructive', onPress: async () => {
         const { error: e } = await supabase.from('expenses').delete().eq('id', old!.id);
         if (e) setError(friendlyError(e)); else nav.goBack();
       } },
@@ -82,8 +82,8 @@ export function ExpenseFormScreen() {
 
   return (
     <ScrollView contentContainerStyle={s.screen} keyboardShouldPersistTaps="handled">
-      <Field label="Nama pengeluaran" value={name} onChangeText={setName} maxLength={120} placeholder="Makan malam" />
-      <Field label="Nominal" value={amount} onChangeText={setAmount} placeholder="50rb" />
+      <Field label="Expense name" value={name} onChangeText={setName} maxLength={120} placeholder="Dinner" />
+      <Field label="Amount" value={amount} onChangeText={setAmount} placeholder="50k" />
       {!!parsed && <Text style={s.h2}>{formatRupiah(parsed)}</Text>}
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <Button kind="ghost" title={`  📅 ${dateLabel(date)}  `} onPress={() => setPicker('date')} />
@@ -96,24 +96,24 @@ export function ExpenseFormScreen() {
       )}
       {canChangeType && !preset && (
         <>
-          <Text style={s.label}>Jenis</Text>
+          <Text style={s.label}>Type</Text>
           <Chips value={type} onChange={pickType} options={[{ value: 'personal', label: '🔒 Personal' }, { value: 'dating', label: '💞 Dating' }]} />
         </>
       )}
       {type === 'dating' && (
         <>
-          <Text style={s.label}>Dibayar oleh</Text>
+          <Text style={s.label}>Paid by</Text>
           <Chips value={paidBy} onChange={setPaidBy} options={members.map((m) => ({ value: m.user_id, label: m.name }))} />
         </>
       )}
-      <Text style={s.label}>Kategori</Text>
+      <Text style={s.label}>Category</Text>
       <Chips value={category} onChange={pickCategory} options={(Object.keys(CATEGORIES) as Category[]).map((k) => ({ value: k, label: `${CATEGORIES[k].emoji} ${CATEGORIES[k].label}` }))} />
-      <Text style={s.label}>Metode pembayaran</Text>
+      <Text style={s.label}>Payment method</Text>
       <Chips value={method} onChange={setMethod} options={(Object.keys(METHODS) as Method[]).map((k) => ({ value: k, label: METHODS[k] }))} />
-      <Field label="Catatan (opsional)" value={note} onChangeText={setNote} multiline />
+      <Field label="Note (optional)" value={note} onChangeText={setNote} multiline />
       <ErrorText>{error}</ErrorText>
-      <Button title="Simpan" onPress={save} busy={busy} />
-      {old && <Button kind="danger" title="Hapus" onPress={remove} />}
+      <Button title="Save" onPress={save} busy={busy} />
+      {old && <Button kind="danger" title="Delete" onPress={remove} />}
     </ScrollView>
   );
 }

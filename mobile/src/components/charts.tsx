@@ -19,7 +19,7 @@ export function Pie({ data }: { data: Slice[] }) {
           angle += (d.value / total) * Math.PI * 2;
           return <Path key={d.label} fill={d.color} d={`M80 80 L${point(from)} A80 80 0 ${angle - from > Math.PI ? 1 : 0} 1 ${point(angle)} Z`} />;
         })}
-        <Circle cx={80} cy={80} r={42} fill="#fff" />
+        <Circle cx={80} cy={80} r={42} fill={C.card} />
       </Svg>
       <View style={{ alignSelf: 'stretch', gap: 4 }}>
         {data.map((d) => (
@@ -56,7 +56,7 @@ export function LineChart({ points }: { points: { label: string; value: number }
   const step = Math.ceil(points.length / 7);
   return (
     <View>
-      <Text style={{ color: C.muted, fontSize: 12 }}>Tertinggi {formatRupiah(Math.max(0, ...points.map((p) => p.value)))}</Text>
+      <Text style={{ color: C.muted, fontSize: 12 }}>Highest {formatRupiah(Math.max(0, ...points.map((p) => p.value)))}</Text>
       <Svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`}>
         <Line x1={8} y1={y(0)} x2={W - 8} y2={y(0)} stroke={C.pinkSoft} />
         <Polyline fill="none" stroke={C.pink} strokeWidth={2.5} points={points.map((p, i) => `${x(i)},${y(p.value)}`).join(' ')} />

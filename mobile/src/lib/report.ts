@@ -3,7 +3,7 @@ export type Period = 'day' | 'week' | 'month' | 'year';
 export type Item = { amount: number; spent_at: string; category: string; type: string };
 export type Range = { start: Date; end: Date; label: string };
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const day = (d: Date, plus = 0) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + plus);
 const short = (d: Date) => `${d.getDate()} ${MONTHS[d.getMonth()]}`;
 

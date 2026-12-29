@@ -18,12 +18,12 @@ Aturan penting: jangan pernah mengirim atau menyimpan secret key, token, atau pa
 # 1. Database
 
 1. Buka proyek di supabase.com, lalu **SQL Editor**.
-2. Jalankan `supabase/migrations/0003_notifications.sql` satu kali. File 0001 dan 0002 sudah kamu jalankan sebelumnya.
+2. Jalankan `supabase/migrations/0003_notifications.sql`, lalu `0004_english_notifications.sql`. File 0001 dan 0002 sudah kamu jalankan sebelumnya. Jika 0003 sudah pernah dijalankan, cukup jalankan 0004.
 3. Jika muncul galat tentang `pg_cron`, aktifkan dulu di **Database > Extensions**, lalu jalankan ulang file tersebut.
 
 # 2. APK
 
-1. Di GitHub buka **Actions > Build APK Android**, pilih run hijau terbaru pada branch `tahap-1`.
+1. Di GitHub buka **Actions > Build APK Android**, pilih run hijau terbaru pada branch `main`.
 2. Unduh artifact `dating-budget-apk`, ekstrak, lalu instal `app-release.apk` di HP.
 
 # 3. Deploy backend (Edge Functions)
@@ -78,11 +78,11 @@ Buka **Edge Functions > Secrets**, tambahkan:
 
 ## 4.5 Coba
 
-1. Di aplikasi: **Profil > Hubungkan nomor WhatsApp**.
+1. Di aplikasi: **Profile & Settings > Connect WhatsApp number** (ikon ⚙️ di Home).
 2. Kirim `HUBUNGKAN <kode>` ke nomor bot dari WhatsApp-mu.
 3. Kirim `bensin 50rb`, foto struk, dan voice note.
 
-Supaya tombol **Buka WhatsApp** muncul, isi `WHATSAPP_BOT_NUMBER` di `mobile/src/config.ts`.
+Supaya tombol **Open WhatsApp** muncul, isi `WHATSAPP_BOT_NUMBER` di `mobile/src/config.ts`.
 
 # 5. Firebase (push notification)
 
@@ -108,7 +108,7 @@ Tanpa bagian ini, pengingat jadwal tetap dijadwalkan di HP, dan peringatan budge
 
 | Gejala | Periksa |
 |---|---|
-| "Database belum disiapkan" | File 0003 sudah dijalankan? |
+| "Database is not set up" | File 0003 dan 0004 sudah dijalankan? |
 | Webhook Meta gagal diverifikasi | Fungsi sudah ter-deploy dan verify token sama |
 | Bot diam | Edge Functions > whatsapp > Logs |
 | "Maaf, ada gangguan" | Log: biasanya key Gemini, nama model, atau token Meta |

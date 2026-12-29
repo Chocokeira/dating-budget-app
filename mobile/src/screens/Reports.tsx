@@ -67,7 +67,7 @@ export function ReportsScreen() {
     { label: 'Dating', value: sum(inPeriod.filter((e) => e.type === 'dating')), color: PALETTE[0] },
   ];
   const trend = buckets.map((b) => ({ label: b.label, value: sum(within(filtered, b.start, b.end)) }));
-  const nameOf = (id: string) => members.find((m) => m.user_id === id)?.name ?? 'Pasangan';
+  const nameOf = (id: string) => members.find((m) => m.user_id === id)?.name ?? 'Partner';
 
   async function exportPdf() {
     setBusy(true); setError('');
@@ -75,7 +75,7 @@ export function ReportsScreen() {
       const { uri } = await Print.printToFileAsync({
         html: reportHtml({ label: range.label, items: current, categories, compare, plans, contribs, nameOf, filter: type }),
       });
-      await Sharing.shareAsync(uri, { mimeType: 'application/pdf', dialogTitle: 'Simpan atau bagikan laporan' });
+      await Sharing.shareAsync(uri, { mimeType: 'application/pdf', dialogTitle: 'Save or share report' });
     } catch (e) { setError(friendlyError(e as Error)); }
     setBusy(false);
   }
@@ -83,38 +83,38 @@ export function ReportsScreen() {
   return (
     <ScrollView contentContainerStyle={s.screen}>
       <Chips value={period} onChange={(p) => { setPeriod(p); setOffset(0); }}
-        options={[{ value: 'day', label: 'Harian' }, { value: 'week', label: 'Mingguan' }, { value: 'month', label: 'Bulanan' }, { value: 'year', label: 'Tahunan' }]} />
+        options={[{ value: 'day', label: 'Daily' }, { value: 'week', label: 'Weekly' }, { value: 'month', label: 'Monthly' }, { value: 'year', label: 'Yearly' }]} />
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
         <Button kind="ghost" title="  ‹  " onPress={() => setOffset(offset - 1)} />
         <Text style={s.h2}>{range.label}</Text>
         <Button kind="ghost" title="  ›  " onPress={() => setOffset(offset + 1)} />
       </View>
-      <Chips value={type} onChange={setType} options={[{ value: 'all', label: 'Semua' }, { value: 'personal', label: 'Personal' }, { value: 'dating', label: 'Dating' }]} />
+      <Chips value={type} onChange={setType} options={[{ value: 'all', label: 'All' }, { value: 'personal', label: 'Personal' }, { value: 'dating', label: 'Dating' }]} />
       <ErrorText>{error}</ErrorText>
       <Card>
-        <Text style={s.muted}>Total pengeluaran</Text>
+        <Text style={s.muted}>Total spending</Text>
         <Text style={s.h1}>{formatRupiah(sum(current))}</Text>
-        {categories[0] && <Text style={s.muted}>Terbesar: {categories[0].label}</Text>}
+        {categories[0] && <Text style={s.muted}>Biggest: {categories[0].label}</Text>}
       </Card>
-      <Card><Text style={s.h2}>Per kategori</Text>{categories.length ? <Pie data={categories} /> : <Text style={s.muted}>Belum ada data.</Text>}</Card>
+      <Card><Text style={s.h2}>By category</Text>{categories.length ? <Pie data={categories} /> : <Text style={s.muted}>No data yet.</Text>}</Card>
       <Card><Text style={s.h2}>Personal vs Dating</Text><Bars data={compare} /></Card>
-      <Card><Text style={s.h2}>{period === 'day' ? 'Tren 7 hari' : 'Tren pengeluaran'}</Text><LineChart points={trend} /></Card>
+      <Card><Text style={s.h2}>{period === 'day' ? '7-day trend' : 'Spending trend'}</Text><LineChart points={trend} /></Card>
       <Card>
-        <Text style={s.h2}>Rencana vs realisasi dating</Text>
-        {!plans.length && <Text style={s.muted}>Tidak ada rencana pada periode ini.</Text>}
+        <Text style={s.h2}>Planned vs actual dates</Text>
+        {!plans.length && <Text style={s.muted}>No plans in this period.</Text>}
         {plans.map((p) => (
           <View key={p.id} style={{ gap: 4 }}>
             <Text style={s.muted}>{p.title}</Text>
-            <Bars data={[{ label: 'Rencana', value: p.planned, color: PALETTE[1] }, { label: 'Realisasi', value: p.actual, color: PALETTE[0] }]} />
+            <Bars data={[{ label: 'Planned', value: p.planned, color: PALETTE[1] }, { label: 'Actual', value: p.actual, color: PALETTE[0] }]} />
           </View>
         ))}
       </Card>
       <Card>
-        <Text style={s.h2}>Kontribusi Dating Wallet</Text>
-        {!contribs.length && <Text style={s.muted}>Belum ada kontribusi pada periode ini.</Text>}
+        <Text style={s.h2}>Dating Wallet contributions</Text>
+        {!contribs.length && <Text style={s.muted}>No contributions in this period.</Text>}
         {!!contribs.length && <Bars data={members.map((m, i) => ({ label: m.name, color: PALETTE[i % 2], value: contribs.filter((c) => c.user_id === m.user_id).reduce((a, c) => a + c.amount, 0) }))} />}
       </Card>
-      <Button title="Unduh laporan PDF" onPress={exportPdf} busy={busy} />
+      <Button title="Download PDF report" onPress={exportPdf} busy={busy} />
     </ScrollView>
   );
 }

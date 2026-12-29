@@ -18,7 +18,7 @@ export function Progress({ actual, planned }: { actual: number; planned: number 
         <View style={{ height: 10, borderRadius: 5, width: `${Math.min(100, ratio * 100)}%`, backgroundColor: color }} />
       </View>
       <Text style={{ color: ratio > 1 ? C.danger : C.muted, fontSize: 12 }}>
-        {formatRupiah(actual)} dari {formatRupiah(planned)} · {ratio > 1 ? `lebih ${formatRupiah(actual - planned)}` : `sisa ${formatRupiah(planned - actual)}`}
+        {formatRupiah(actual)} of {formatRupiah(planned)} · {ratio > 1 ? `over by ${formatRupiah(actual - planned)}` : `left ${formatRupiah(planned - actual)}`}
       </Text>
     </View>
   );
@@ -35,7 +35,7 @@ export function PlanDetailScreen() {
   const load = useCallback(async () => {
     try {
       const [p] = await fetchPlans(new Date(), new Date(), id);
-      if (!p) return setError('Rencana ini sudah dihapus.');
+      if (!p) return setError('This plan has been deleted.');
       setPlan(p);
       const ids = p.activities.map((a) => a.activity_id);
       const res = ids.length ? await supabase.from('expenses').select('*').in('activity_id', ids).order('spent_at') : { data: [], error: null };
@@ -52,9 +52,9 @@ export function PlanDetailScreen() {
     const { error: e } = await supabase.from('date_plans').update({ completed_at: plan!.completed_at ? null : new Date().toISOString() }).eq('id', id);
     if (e) setError(friendlyError(e)); else load();
   }
-  const remove = () => Alert.alert('Hapus rencana?', 'Transaksi yang sudah dicatat tetap tersimpan.', [
-    { text: 'Batal', style: 'cancel' },
-    { text: 'Hapus', style: 'destructive', onPress: async () => {
+  const remove = () => Alert.alert('Delete plan?', 'Recorded transactions are kept.', [
+    { text: 'Cancel', style: 'cancel' },
+    { text: 'Delete', style: 'destructive', onPress: async () => {
       const { error: e } = await supabase.from('date_plans').delete().eq('id', id);
       if (e) setError(friendlyError(e)); else nav.goBack();
     } },
@@ -70,9 +70,9 @@ export function PlanDetailScreen() {
       </Card>
       {plan.completed_at && (
         <Card style={{ backgroundColor: plan.actual > plan.planned ? C.pinkSoft : C.peach }}>
-          <Text style={s.h2}>Ringkasan dating 🎉</Text>
-          <Text style={{ color: C.text }}>Rencana {formatRupiah(plan.planned)}{'\n'}Pengeluaran {formatRupiah(plan.actual)}{'\n'}
-            {plan.actual > plan.planned ? `Lebih ${formatRupiah(plan.actual - plan.planned)}` : `Hemat ${formatRupiah(plan.planned - plan.actual)}`}</Text>
+          <Text style={s.h2}>Date summary 🎉</Text>
+          <Text style={{ color: C.text }}>Planned {formatRupiah(plan.planned)}{'\n'}Spent {formatRupiah(plan.actual)}{'\n'}
+            {plan.actual > plan.planned ? `Over by ${formatRupiah(plan.actual - plan.planned)}` : `Saved ${formatRupiah(plan.planned - plan.actual)}`}</Text>
         </Card>
       )}
       <ErrorText>{error}</ErrorText>
@@ -82,12 +82,12 @@ export function PlanDetailScreen() {
           <Progress actual={a.actual_amount} planned={a.planned_amount} />
           {expenses.filter((e) => e.activity_id === a.activity_id).map((e) =>
             <ExpenseRow key={e.id} item={e} onPress={() => nav.navigate('ExpenseForm', { expense: e })} />)}
-          <Button kind="ghost" title="＋ Catat pengeluaran" onPress={() => nav.navigate('ExpenseForm', { preset: { name: a.name, activityId: a.activity_id } })} />
+          <Button kind="ghost" title="＋ Add expense" onPress={() => nav.navigate('ExpenseForm', { preset: { name: a.name, activityId: a.activity_id } })} />
         </Card>
       ))}
-      <Button title={plan.completed_at ? 'Buka lagi' : 'Tandai selesai'} onPress={toggleDone} />
-      <Button kind="ghost" title="Ubah rencana" onPress={() => nav.navigate('PlanForm', { plan })} />
-      <Button kind="danger" title="Hapus rencana" onPress={remove} />
+      <Button title={plan.completed_at ? 'Reopen' : 'Mark as done'} onPress={toggleDone} />
+      <Button kind="ghost" title="Edit plan" onPress={() => nav.navigate('PlanForm', { plan })} />
+      <Button kind="danger" title="Delete plan" onPress={remove} />
     </ScrollView>
   );
 }
