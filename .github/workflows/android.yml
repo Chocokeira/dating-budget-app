@@ -32,8 +32,17 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npx expo prebuild --platform android --no-install
-      - run: ./gradlew assembleRelease --no-daemon
+      # Ukuran kecil: hanya prosesor arm64 (HP modern), library dikompres, resource tak terpakai dibuang.
+      - run: >-
+          ./gradlew assembleRelease --no-daemon
+          -PreactNativeArchitectures=arm64-v8a
+          -Pexpo.useLegacyPackaging=true
+          -Pandroid.enableShrinkResourcesInReleaseBuilds=true
+          -Pandroid.enableBundleCompression=true
         working-directory: mobile/android
+      - name: Ukuran APK
+        run: |
+          ls -l android/app/build/outputs/apk/release/app-release.apk | awk '{printf "::notice::Ukuran APK %.1f MB\n", $5/1048576}'
       - uses: actions/upload-artifact@v4
         with:
           name: dating-budget-apk
