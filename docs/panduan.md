@@ -37,7 +37,7 @@ Aturan penting: jangan pernah mengirim atau menyimpan secret key, token, atau pa
 Alternatif dari komputer sendiri:
 
     npx supabase login
-    npx supabase functions deploy whatsapp push invite --project-ref ogrkfwlbxuurrkqqjwld
+    npx supabase functions deploy whatsapp push invite --project-ref ogrkfwlbxuurrkqqjwld --yes
 
 # 4. WhatsApp dan Gemini
 

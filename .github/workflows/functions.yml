@@ -21,4 +21,4 @@ jobs:
             echo "::warning::Secret SUPABASE_ACCESS_TOKEN belum diisi, deploy dilewati. Lihat docs/panduan.md."
             exit 0
           fi
-          supabase functions deploy whatsapp push invite --project-ref ogrkfwlbxuurrkqqjwld
+          supabase functions deploy whatsapp push invite --project-ref ogrkfwlbxuurrkqqjwld --yes
