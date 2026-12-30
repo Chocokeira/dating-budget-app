@@ -103,4 +103,12 @@ select create_whatsapp_link_code() is not null;
 reset role;
 select check_eq('tautkan WA', (select count(*) from (select link_whatsapp('628111', code) n from whatsapp_link_codes) x where n is not null), 1);
 select check_eq('kode WA sekali pakai', (select count(*) from whatsapp_link_codes), 0);
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
+select set_couple_goals(1000000, 500000);
+select check_eq('target tersimpan untuk pasangan', (select savings_goal + dating_limit from couples), 1500000);
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
+select set_couple_goals(1, 1);
+reset role;
+select check_eq('orang luar tidak bisa mengubah target', (select sum(savings_goal)::bigint from couples), 1000000);
 \echo SEMUA TES LULUS

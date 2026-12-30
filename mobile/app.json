@@ -2,7 +2,7 @@
   "expo": {
     "name": "Dating Budget",
     "slug": "dating-budget",
-    "version": "1.2.0",
+    "version": "2.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -13,7 +13,7 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.chocokeira.datingbudget",
-      "versionCode": 3
+      "versionCode": 4
     },
     "plugins": [
       "expo-font",
@@ -23,6 +23,21 @@
         "expo-notifications",
         {
           "color": "#E4608C"
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Allow the app to record voice notes about your expenses.",
+          "recordAudioAndroid": true,
+          "enableBackgroundRecording": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Allow the app to photograph receipts.",
+          "photosPermission": "Allow the app to read receipt photos."
         }
       ]
     ],

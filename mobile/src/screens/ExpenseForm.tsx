@@ -11,14 +11,22 @@ import { useApp } from '../session';
 
 export function ExpenseFormScreen() {
   const nav = useNavigation<any>();
-  const params = useRoute().params as { expense?: Expense; preset?: { name: string; activityId: string } } | undefined;
+  const params = useRoute().params as { expense?: Expense; preset?: { name: string; activityId: string }; date?: string } | undefined;
   const old = params?.expense;
   const preset = params?.preset; // dibuka dari aktivitas di rencana dating
   const { userId, coupleId, members } = useApp();
   const [requestId] = useState(() => Crypto.randomUUID());
   const [name, setName] = useState(old?.name ?? preset?.name ?? '');
   const [amount, setAmount] = useState(old ? String(old.amount) : '');
-  const [date, setDate] = useState(old ? new Date(old.spent_at) : new Date());
+  const [date, setDate] = useState(() => {
+    if (old) return new Date(old.spent_at);
+    const d = new Date();
+    if (params?.date) { // tanggal yang dipilih di kalender, jam sekarang
+      const picked = new Date(params.date);
+      d.setFullYear(picked.getFullYear(), picked.getMonth(), picked.getDate());
+    }
+    return d;
+  });
   const [picker, setPicker] = useState<'date' | 'time' | null>(null);
   const [type, setType] = useState<ExpenseType>(old?.type ?? (preset ? 'dating' : 'personal'));
   const [category, setCategory] = useState<Category>(old?.category ?? (preset ? 'dating' : 'food_beverage'));
@@ -34,7 +42,7 @@ export function ExpenseFormScreen() {
     Alert.alert('No partner connected yet',
       'Connect your accounts to record Dating expenses. For now this is saved as Personal.', [
         { text: 'Later', style: 'cancel' },
-        { text: 'Connect', onPress: () => nav.navigate('Profile') },
+        { text: 'Connect', onPress: () => nav.popTo('Tabs', { screen: 'Profile' }) },
       ]);
   }
 

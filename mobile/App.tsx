@@ -12,7 +12,8 @@ import { ExpenseFormScreen } from './src/screens/ExpenseForm';
 import { HomeScreen } from './src/screens/Home';
 import { applyTheme } from './src/components/ui';
 import { ProfileScreen } from './src/screens/Profile';
-import { CalendarScreen } from './src/screens/Calendar';
+import { ChatScreen } from './src/screens/Chat';
+import { GoalsScreen } from './src/screens/Goals';
 import { PlanDetailScreen } from './src/screens/PlanDetail';
 import { PlanFormScreen } from './src/screens/PlanForm';
 import { ReportsScreen } from './src/screens/Reports';
@@ -26,19 +27,26 @@ const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
 
 const TABS = [
-  ['Home', 'Home', 'heart', HomeScreen],
-  ['Transactions', 'Transactions', 'receipt', TransactionsScreen],
-  ['Calendar', 'Calendar', 'calendar', CalendarScreen],
-  ['Wallet', 'Dating Wallet', 'wallet', WalletScreen],
+  ['Home', 'Home', 'calendar', HomeScreen],
   ['Reports', 'Reports', 'pie-chart', ReportsScreen],
+  ['Chat', 'Chat', 'chatbubble-ellipses', ChatScreen],
+  ['Wallet', 'Wallet', 'wallet', WalletScreen],
+  ['Profile', 'Profile', 'person-circle', ProfileTab],
 ] as const;
+
+function ProfileTab() {
+  return <ProfileScreen />;
+}
 
 function Tabs() {
   return (
     <Tab.Navigator screenOptions={{ tabBarActiveTintColor: C.pink, tabBarInactiveTintColor: C.muted }}>
       {TABS.map(([name, title, icon, component]) => (
         <Tab.Screen key={name} name={name} component={component}
-          options={{ title, tabBarIcon: ({ color, size }) => <Ionicons name={icon} color={color} size={size} /> }} />
+          options={{
+            title, headerShown: name !== 'Home',
+            tabBarIcon: ({ color, size }) => <Ionicons name={icon} color={name === 'Chat' ? C.pink : color} size={name === 'Chat' ? size + 10 : size} />,
+          }} />
       ))}
     </Tab.Navigator>
   );
@@ -83,7 +91,8 @@ function Root() {
       <Stack.Navigator>
         <Stack.Screen name="Tabs" component={Tabs} options={{ headerShown: false }} />
         <Stack.Screen name="ExpenseForm" component={ExpenseFormScreen} options={{ title: 'Expense' }} />
-        <Stack.Screen name="Profile" options={{ title: 'Profile & Settings' }}>{() => <ProfileScreen />}</Stack.Screen>
+        <Stack.Screen name="Transactions" component={TransactionsScreen} options={{ title: 'Transactions' }} />
+        <Stack.Screen name="Goals" component={GoalsScreen} options={{ title: 'Targets' }} />
         <Stack.Screen name="PlanForm" component={PlanFormScreen} options={{ title: 'Date Plan' }} />
         <Stack.Screen name="PlanDetail" component={PlanDetailScreen} options={{ title: 'Date Details' }} />
         <Stack.Screen name="Notifications" component={NotificationList} options={{ title: 'Notifications' }} />

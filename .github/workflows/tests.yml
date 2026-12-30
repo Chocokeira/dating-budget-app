@@ -20,4 +20,5 @@ jobs:
       - run: bash supabase/tests/run.sh
         env:
           DATABASE_URL: postgres://postgres:test@localhost:5432/postgres
-      - run: node --experimental-strip-types --test supabase/tests/functions.test.ts
+      - run: node --experimental-strip-types --test tests/*.test.ts
+        working-directory: mobile

@@ -11,6 +11,7 @@ type State = {
   coupleId: string | null;
   coupleCode: string | null;
   members: Member[];
+  goals: { savings: number; datingLimit: number };
   error: string | null;
   version: number;          // naik setiap data berubah, layar memuat ulang
   refresh: () => Promise<void>;
@@ -23,7 +24,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [loadedFor, setLoadedFor] = useState('');
-  const [couple, setCouple] = useState<{ id: string | null; code: string | null; members: Member[] }>({ id: null, code: null, members: [] });
+  const [couple, setCouple] = useState<{ id: string | null; code: string | null; members: Member[]; savings?: number; datingLimit?: number }>({ id: null, code: null, members: [] });
   const [error, setError] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
   const userId = session?.user.id ?? '';
@@ -38,7 +39,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     if (!userId) { setCouple({ id: null, code: null, members: [] }); return; }
     const [m, c, p] = await Promise.all([
       supabase.from('couple_members').select('user_id, couple_id, monthly_target'),
-      supabase.from('couples').select('id, code'),
+      supabase.from('couples').select('*'),
       supabase.from('profiles').select('id, display_name'),
     ]);
     const failed = m.error ?? c.error ?? p.error;
@@ -51,7 +52,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       const members: Member[] = m.data!.length
         ? m.data!.map((x) => ({ user_id: x.user_id, name: names.get(x.user_id) ?? 'Partner', monthly_target: x.monthly_target }))
         : [{ user_id: userId, name: names.get(userId) ?? 'You', monthly_target: 0 }];
-      setCouple({ id: c.data![0]?.id ?? null, code: c.data![0]?.code ?? null, members });
+      setCouple({ id: c.data![0]?.id ?? null, code: c.data![0]?.code ?? null, members, savings: c.data![0]?.savings_goal, datingLimit: c.data![0]?.dating_limit });
     }
     setLoadedFor(userId);
     setVersion((v) => v + 1);
@@ -63,9 +64,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!userId) return;
     const channel = supabase.channel(`sync-${userId}`);
-    for (const table of ['expenses', 'wallet_contributions', 'couple_members', 'date_plans', 'date_activities']) {
+    for (const table of ['expenses', 'wallet_contributions', 'couple_members', 'couples', 'date_plans', 'date_activities']) {
       channel.on('postgres_changes', { event: '*', schema: 'public', table }, () => {
-        if (table === 'couple_members') refresh();
+        if (table === 'couple_members' || table === 'couples') refresh();
         else setVersion((v) => v + 1);
       });
     }
@@ -89,7 +90,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 
   const loading = !authReady || (!!userId && loadedFor !== userId);
   return (
-    <Ctx.Provider value={{ session, loading, userId, coupleId: couple.id, coupleCode: couple.code, members: couple.members, error, version, refresh }}>
+    <Ctx.Provider value={{ session, loading, userId, coupleId: couple.id, coupleCode: couple.code, members: couple.members, goals: { savings: couple.savings ?? 0, datingLimit: couple.datingLimit ?? 0 }, error, version, refresh }}>
       {children}
     </Ctx.Provider>
   );

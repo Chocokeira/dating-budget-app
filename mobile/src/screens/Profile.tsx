@@ -8,7 +8,7 @@ import { useApp } from '../session';
 import { INVITE_URL } from '../config';
 import { clearNotifications } from '../lib/notify';
 import { AppearanceSettings } from './Appearance';
-import { NotificationSettings, WhatsAppSettings } from './Settings';
+import { NotificationSettings } from './Settings';
 import { C } from '../theme';
 
 export function ProfileScreen({ inviteCode, onClose }: { inviteCode?: string; onClose?: () => void } = {}) {
@@ -74,7 +74,6 @@ export function ProfileScreen({ inviteCode, onClose }: { inviteCode?: string; on
       )}
       <AppearanceSettings />
       <NotificationSettings />
-      <WhatsAppSettings />
       <Button kind="danger" title="Sign out" onPress={async () => {
         await clearNotifications().catch(() => {});
         await supabase.auth.signOut();

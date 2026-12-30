@@ -1,12 +1,12 @@
 # Dating Budget & Expense Tracker for Couples
 
-Fitur: akun dan Couple Code/link undangan, transaksi, kalender dan budget planner, Dating Wallet, laporan + PDF, notifikasi, catat lewat WhatsApp (teks, struk, suara).
+Fitur: akun dan Couple Code/link undangan, transaksi, beranda kalender dengan total per tanggal, target saving dan limit, budget planner, Dating Wallet, laporan + PDF, notifikasi, chat pencatat pengeluaran di dalam aplikasi (teks, struk, suara).
 Konfigurasi layanan luar ada di **docs/panduan.md**.
 
 ## Struktur folder
 - mobile/               : aplikasi Android (Expo + TypeScript)
 - supabase/migrations/  : skema, aturan keamanan, notifikasi
-- supabase/functions/   : backend WhatsApp, AI, push, undangan
+- supabase/functions/   : backend AI, push, undangan
 - supabase/tests/       : tes database dan backend
 - docs/                 : panduan dan relasi database
 - .github/workflows/    : tes, build APK, deploy backend

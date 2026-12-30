@@ -1,112 +1,145 @@
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import React, { useCallback, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
-import { Button, Card, ErrorText, ExpenseRow, s } from '../components/ui';
-import { supabase } from '../lib/supabase';
-import { formatRupiah } from '../lib/money';
-import { dateLabel, friendlyError, monthLabel, monthRange, type Contribution, type Expense } from '../lib/data';
-import { useApp } from '../session';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Button, Card, Chips, ErrorText, ExpenseRow, s } from '../components/ui';
+import { dateLabel, friendlyError, monthLabel, monthRange, timeLabel, type Expense, type ExpenseType } from '../lib/data';
+import { compactAmount, formatRupiah } from '../lib/money';
 import { fetchPlans, type Plan } from '../lib/plans';
-import { FadeIn } from '../components/art';
-import { Progress } from './PlanDetail';
+import { supabase } from '../lib/supabase';
+import { useApp } from '../session';
 import { C } from '../theme';
+import { Progress } from './PlanDetail';
+
+const sum = (list: Expense[]) => list.reduce((a, e) => a + e.amount, 0);
 
 export function HomeScreen() {
   const nav = useNavigation<any>();
-  const { userId, members, coupleId, version, refresh, error: appError } = useApp();
-  const [month, setMonth] = useState<Expense[]>([]);
-  const [recent, setRecent] = useState<Expense[]>([]);
+  const { session, coupleId, goals, version, refresh, error: appError } = useApp();
+  const [offset, setOffset] = useState(0);
+  const [selected, setSelected] = useState(new Date());
+  const [scope, setScope] = useState<ExpenseType | 'all'>('all');
+  const [items, setItems] = useState<Expense[]>([]);
+  const [plans, setPlans] = useState<Plan[]>([]);
   const [balance, setBalance] = useState(0);
-  const [contribs, setContribs] = useState<Contribution[]>([]);
   const [error, setError] = useState('');
-  const [upcoming, setUpcoming] = useState<Plan | null>(null);
+  const { start, end } = monthRange(offset);
+  const personalLimit = Number(session?.user.user_metadata?.personal_limit ?? 0);
 
-  const load = useCallback(async () => {
-    const { start, end } = monthRange(0);
-    const [m, r, w, c] = await Promise.all([
-      supabase.from('expenses').select('*').gte('spent_at', start.toISOString()).lt('spent_at', end.toISOString()),
-      supabase.from('expenses').select('*').order('spent_at', { ascending: false }).limit(5),
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    const r = monthRange(offset);
+    Promise.all([
+      supabase.from('expenses').select('*').gte('spent_at', r.start.toISOString()).lt('spent_at', r.end.toISOString()).order('spent_at', { ascending: false }),
       supabase.from('wallet_balances').select('balance'),
-      supabase.from('wallet_contributions').select('*').gte('contributed_at', start.toISOString()).lt('contributed_at', end.toISOString()),
-    ]);
-    const failed = m.error ?? r.error ?? w.error ?? c.error;
-    if (failed) return setError(friendlyError(failed));
-    setError('');
-    setMonth(m.data as Expense[]); setRecent(r.data as Expense[]);
-    setBalance(w.data![0]?.balance ?? 0); setContribs(c.data as Contribution[]);
-    const today = new Date(); today.setHours(0, 0, 0, 0);
-    try {
-      const plans = await fetchPlans(today, new Date(today.getTime() + 180 * 86400000));
-      setUpcoming(plans.find((p) => !p.completed_at) ?? null);
-    } catch (e) { setError(friendlyError(e as Error)); }
-  }, []);
+      fetchPlans(r.start, r.end),
+    ]).then(([e, w, p]) => {
+      if (!active) return;
+      const failed = e.error ?? w.error;
+      if (failed) return setError(friendlyError(failed));
+      setItems(e.data as Expense[]); setBalance(w.data![0]?.balance ?? 0); setPlans(p); setError('');
+    }, (e) => { if (active) setError(friendlyError(e)); });
+    return () => { active = false; };
+  }, [offset, version]));
 
-  useFocusEffect(useCallback(() => { load(); }, [load, version]));
+  const same = (a: Date, b: Date) => a.toDateString() === b.toDateString();
+  const shown = items.filter((e) => scope === 'all' || e.type === scope);
+  const onDay = shown.filter((e) => same(new Date(e.spent_at), selected));
+  const dayPlans = plans.filter((p) => same(new Date(p.starts_at), selected));
+  const lead = (start.getDay() + 6) % 7;
+  const days = new Date(end.getTime() - 1).getDate();
+  const cells = [...Array(lead).fill(0), ...Array.from({ length: days }, (_, i) => i + 1)];
+  while (cells.length % 7) cells.push(0);
+  const move = (n: number) => { setOffset(offset + n); setSelected(monthRange(offset + n).start); };
 
-  const total = (type: string) => month.filter((e) => e.type === type).reduce((a, e) => a + e.amount, 0);
-  const me = members.find((m) => m.user_id === userId);
+  const targets = [
+    { label: 'My monthly limit', actual: sum(items.filter((e) => e.type === 'personal')), planned: personalLimit },
+    { label: 'Dating monthly limit', actual: sum(items.filter((e) => e.type === 'dating')), planned: coupleId ? goals.datingLimit : 0 },
+  ].filter((t) => t.planned > 0);
+  const savingPct = goals.savings ? Math.max(0, Math.min(100, (balance / goals.savings) * 100)) : 0;
 
   return (
-    <ScrollView contentContainerStyle={s.screen} refreshControl={<RefreshControl refreshing={false} onRefresh={refresh} />}>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-        <View>
-          <Text style={s.h1}>Hi, {me?.name ?? ''} 👋</Text>
-          <Text style={s.muted}>{monthLabel(new Date())}</Text>
+    <SafeAreaView edges={['top']} style={{ flex: 1 }}>
+      <ScrollView contentContainerStyle={s.screen} refreshControl={<RefreshControl refreshing={false} onRefresh={refresh} />}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <Pressable hitSlop={12} onPress={() => move(-1)}><Text style={s.h1}>‹</Text></Pressable>
+          <Text style={s.h2}>{monthLabel(start)}</Text>
+          <Pressable hitSlop={12} onPress={() => move(1)}><Text style={s.h1}>›</Text></Pressable>
+          <Pressable hitSlop={12} onPress={() => nav.navigate('Notifications')}><Text style={{ fontSize: 22 }}>🔔</Text></Pressable>
         </View>
-        <View style={{ flexDirection: 'row', gap: 14 }}>
-          <Pressable onPress={() => nav.navigate('Notifications')}><Text style={{ fontSize: 30 }}>🔔</Text></Pressable>
-          <Pressable onPress={() => nav.navigate('Profile')}><Text style={{ fontSize: 30 }}>⚙️</Text></Pressable>
-        </View>
-      </View>
-      <ErrorText>{appError ?? error}</ErrorText>
+        <ErrorText>{appError ?? error}</ErrorText>
 
-      {coupleId ? (
-        <Card style={{ backgroundColor: C.pink }}>
-          <Text style={{ color: '#fff' }}>Dating Wallet balance</Text>
-          <Text style={{ color: '#fff', fontSize: 32, fontWeight: '800' }}>{formatRupiah(balance)}</Text>
-          {members.map((m) => (
-            <Text key={m.user_id} style={{ color: '#fff' }}>
-              {m.name}: {formatRupiah(contribs.filter((c) => c.user_id === m.user_id).reduce((a, c) => a + c.amount, 0))} this month
-            </Text>
+        <View style={{ alignItems: 'center' }}>
+          <Text style={s.muted}>Spent this month</Text>
+          <Text style={{ fontSize: 34, fontWeight: '800', color: C.text }}>{formatRupiah(sum(shown))}</Text>
+        </View>
+        {coupleId && <Chips value={scope} onChange={setScope} options={[{ value: 'all', label: 'All' }, { value: 'personal', label: 'Personal' }, { value: 'dating', label: 'Dating' }]} />}
+
+        <Card style={{ paddingHorizontal: 6 }}>
+          <View style={{ flexDirection: 'row' }}>
+            {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => <Text key={d} style={[s.muted, { flex: 1, textAlign: 'center', fontSize: 11 }]}>{d}</Text>)}
+          </View>
+          {Array.from({ length: cells.length / 7 }, (_, w) => (
+            <View key={w} style={{ flexDirection: 'row' }}>
+              {cells.slice(w * 7, w * 7 + 7).map((n, i) => {
+                if (!n) return <View key={i} style={{ flex: 1 }} />;
+                const date = new Date(start.getFullYear(), start.getMonth(), n);
+                const active = same(date, selected);
+                const total = sum(shown.filter((e) => same(new Date(e.spent_at), date)));
+                return (
+                  <Pressable key={i} onPress={() => setSelected(date)}
+                    style={{ flex: 1, alignItems: 'center', height: 50, paddingTop: 4, borderRadius: 12, backgroundColor: active ? C.pinkSoft : 'transparent' }}>
+                    <Text style={{ color: C.text, fontWeight: same(date, new Date()) ? '800' : '400' }}>
+                      {n}{plans.some((p) => same(new Date(p.starts_at), date)) ? '♥' : ''}
+                    </Text>
+                    {total > 0 && <Text numberOfLines={1} style={{ color: C.danger, fontSize: 10, fontWeight: '700' }}>-{compactAmount(total)}</Text>}
+                  </Pressable>
+                );
+              })}
+            </View>
           ))}
         </Card>
-      ) : (
-        <Card style={{ backgroundColor: C.peach }}>
-          <Text style={s.h2}>Connect your partner 💞</Text>
-          <Button title="Connect now" onPress={() => nav.navigate('Profile')} />
+
+        <Card>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+            <Text style={s.h2}>Targets 🎯</Text>
+            <Text style={{ color: C.accentText, fontWeight: '700' }} onPress={() => nav.navigate('Goals')}>Set targets</Text>
+          </View>
+          {targets.map((t) => <View key={t.label} style={{ gap: 4 }}><Text style={{ color: C.text }}>{t.label}</Text><Progress actual={t.actual} planned={t.planned} /></View>)}
+          {!!coupleId && goals.savings > 0 && (
+            <View style={{ gap: 4 }}>
+              <Text style={{ color: C.text }}>Savings goal (Dating Wallet)</Text>
+              <View style={{ height: 10, borderRadius: 5, backgroundColor: C.pinkSoft }}>
+                <View style={{ height: 10, borderRadius: 5, width: `${savingPct}%`, backgroundColor: C.pink }} />
+              </View>
+              <Text style={{ color: C.muted, fontSize: 12 }}>{formatRupiah(balance)} of {formatRupiah(goals.savings)} · {Math.round(savingPct)}%</Text>
+            </View>
+          )}
+          {!targets.length && !(coupleId && goals.savings > 0) && <Text style={s.muted}>No targets yet.</Text>}
         </Card>
-      )}
 
-      <View style={{ flexDirection: 'row', gap: 12 }}>
-        <Card style={{ flex: 1 }}><Text style={s.muted}>🔒 Personal</Text><Text style={s.h2}>{formatRupiah(total('personal'))}</Text></Card>
-        <Card style={{ flex: 1 }}><Text style={s.muted}>💞 Dating</Text><Text style={s.h2}>{formatRupiah(total('dating'))}</Text></Card>
-      </View>
-
-      <Button title="＋ Add expense" onPress={() => nav.navigate('ExpenseForm')} />
-
-      {coupleId && (
-        <FadeIn>
-          <Card>
-            <Text style={s.h2}>Upcoming Date 🗓️</Text>
-            {upcoming ? (
-              <Pressable onPress={() => nav.navigate('PlanDetail', { id: upcoming.id })} style={{ gap: 6 }}>
-                <Text style={{ color: C.text, fontWeight: '600' }}>{upcoming.title} · {dateLabel(new Date(upcoming.starts_at))}</Text>
-                <Progress actual={upcoming.actual} planned={upcoming.planned} />
-              </Pressable>
-            ) : <Text style={s.muted}>Nothing planned yet.</Text>}
-          </Card>
-        </FadeIn>
-      )}
-      <View style={{ flexDirection: 'row', gap: 12 }}>
-        <View style={{ flex: 1 }}><Button kind="ghost" title="📅 Calendar" onPress={() => nav.navigate('Calendar')} /></View>
-        <View style={{ flex: 1 }}><Button kind="ghost" title="📊 Reports" onPress={() => nav.navigate('Reports')} /></View>
-      </View>
-
-      <Card>
-        <Text style={s.h2}>Recent transactions</Text>
-        {recent.length === 0 && <Text style={s.muted}>No transactions yet.</Text>}
-        {recent.map((e) => <ExpenseRow key={e.id} item={e} onPress={() => nav.navigate('ExpenseForm', { expense: e })} />)}
-      </Card>
-    </ScrollView>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+          <Text style={s.h2}>{dateLabel(selected)}</Text>
+          <Text style={{ color: C.danger, fontWeight: '700' }}>{sum(onDay) ? `-${formatRupiah(sum(onDay))}` : ''}</Text>
+        </View>
+        {dayPlans.map((p) => (
+          <Pressable key={p.id} onPress={() => nav.navigate('PlanDetail', { id: p.id })}>
+            <Card style={{ backgroundColor: C.lavenderSoft }}>
+              <Text style={s.h2}>💕 {p.title} · {timeLabel(new Date(p.starts_at))}</Text>
+              <Progress actual={p.actual} planned={p.planned} />
+            </Card>
+          </Pressable>
+        ))}
+        <Card>
+          {!onDay.length && <Text style={s.muted}>No expenses on this day.</Text>}
+          {onDay.map((e) => <ExpenseRow key={e.id} item={e} onPress={() => nav.navigate('ExpenseForm', { expense: e })} />)}
+        </Card>
+        <Button title="＋ Add expense" onPress={() => nav.navigate('ExpenseForm', { date: selected.toISOString() })} />
+        {coupleId
+          ? <Button kind="ghost" title="Plan a date" onPress={() => nav.navigate('PlanForm', { date: selected.toISOString() })} />
+          : <Button kind="ghost" title="Connect your partner 💞" onPress={() => nav.navigate('Profile')} />}
+        <Button kind="ghost" title="See all transactions" onPress={() => nav.navigate('Transactions')} />
+      </ScrollView>
+    </SafeAreaView>
   );
 }

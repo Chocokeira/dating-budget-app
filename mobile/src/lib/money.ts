@@ -17,3 +17,10 @@ export function parseAmount(input: string): number | null {
 function positive(n: number): number | null {
   return Number.isSafeInteger(n) && n > 0 ? n : null;
 }
+
+/** Ringkas untuk kotak kalender: 500, 50k, 1.2M. */
+export function compactAmount(n: number): string {
+  if (n < 1000) return String(n);
+  if (n < 999500) return `${Math.round(n / 1000)}k`;
+  return `${Math.round(n / 100000) / 10}M`;
+}

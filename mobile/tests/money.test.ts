@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { formatRupiah, parseAmount } from '../src/lib/money.ts';
+import { compactAmount, formatRupiah, parseAmount } from '../src/lib/money.ts';
 
 test('format rupiah', () => {
   assert.equal(formatRupiah(0), 'Rp0');
@@ -20,4 +20,11 @@ test('nominal yang meragukan ditolak', () => {
   for (const s of ['', '0', 'lima puluh', '50,000', '1.500rb', '50.00', '-5000', '50k lebih']) {
     assert.equal(parseAmount(s), null, s);
   }
+});
+
+test('nominal ringkas kalender', () => {
+  assert.equal(compactAmount(500), '500');
+  assert.equal(compactAmount(50000), '50k');
+  assert.equal(compactAmount(999999), '1M');
+  assert.equal(compactAmount(1250000), '1.3M');
 });

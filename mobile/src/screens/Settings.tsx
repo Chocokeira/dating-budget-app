@@ -1,8 +1,7 @@
 import { useFocusEffect } from '@react-navigation/native';
 import React, { useCallback, useState } from 'react';
-import { Linking, ScrollView, Switch, Text, View } from 'react-native';
+import { ScrollView, Switch, Text, View } from 'react-native';
 import { Button, Card, ErrorText, Field, s } from '../components/ui';
-import { WHATSAPP_BOT_NUMBER } from '../config';
 import { dateLabel, friendlyError, timeLabel } from '../lib/data';
 import { formatRupiah, parseAmount } from '../lib/money';
 import { scheduleDateReminders } from '../lib/notify';
@@ -51,51 +50,6 @@ export function NotificationSettings() {
         if (!n) return setError('Amount is unclear.');
         setError(''); setLimit(''); save({ low_wallet_threshold: n });
       }} />
-      <ErrorText>{error}</ErrorText>
-    </Card>
-  );
-}
-
-export function WhatsAppSettings() {
-  const [phone, setPhone] = useState<string | null>(null);
-  const [code, setCode] = useState('');
-  const [error, setError] = useState('');
-
-  const load = useCallback(() => {
-    supabase.from('whatsapp_links').select('phone').maybeSingle().then(({ data }) => {
-      setPhone(data?.phone ?? null);
-      if (data) setCode('');
-    });
-  }, []);
-  useFocusEffect(load);
-
-  async function createCode() {
-    const { data, error: e } = await supabase.rpc('create_whatsapp_link_code');
-    if (e) setError(friendlyError(e)); else { setError(''); setCode(data as string); }
-  }
-  const message = `HUBUNGKAN ${code}`;
-
-  return (
-    <Card>
-      <Text style={s.h2}>Record via WhatsApp</Text>
-      {phone ? (
-        <>
-          <Text style={{ color: C.text }}>Connected to +{phone}</Text>
-          <Button kind="danger" title="Disconnect number" onPress={async () => {
-            const { error: e } = await supabase.from('whatsapp_links').delete().eq('phone', phone);
-            if (e) setError(friendlyError(e)); else load();
-          }} />
-        </>
-      ) : code ? (
-        <>
-          <Text style={s.muted}>Send this message to the bot from your WhatsApp (valid for 10 minutes):</Text>
-          <Text selectable style={[s.h1, { color: C.pink }]}>{message}</Text>
-          {!!WHATSAPP_BOT_NUMBER && <Button title="Open WhatsApp" onPress={() => Linking.openURL(`https://wa.me/${WHATSAPP_BOT_NUMBER}?text=${encodeURIComponent(message)}`)} />}
-          <Button kind="ghost" title="Check status" onPress={load} />
-        </>
-      ) : (
-        <Button title="Connect WhatsApp number" onPress={createCode} />
-      )}
       <ErrorText>{error}</ErrorText>
     </Card>
   );
