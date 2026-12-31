@@ -64,3 +64,32 @@ test('suara: nominal karangan AI ditolak, struk diperiksa', async () => {
   await bad.send('yes');
   assert.equal(bad.saved[0].amount, 90000);
 });
+
+test('balasan nominal dengan kata tambahan tidak tersimpan sebagai nama', async () => {
+  const f = fake();
+  await f.send('bensin');
+  assert.match(await f.send('50 aja'), /unclear/);
+  assert.equal(f.saved.length, 0);
+  await f.send('50rb');
+  assert.deepEqual([f.saved[0].name, f.saved[0].amount], ['bensin', 50000]);
+  await f.send('parkir');
+  await f.send('5 rb aja');
+  assert.deepEqual([f.saved[1].name, f.saved[1].amount], ['parkir', 5000]);
+});
+
+test('variasi jawaban setuju', async () => {
+  for (const yes of ['y', 'yaa', 'iyaa!', 'ok.', 'sip', 'boleh']) {
+    const f = fake();
+    f.setRecent(true);
+    await f.send('bensin 50rb');
+    await f.send(yes);
+    assert.equal(f.saved.length, 1, yes);
+  }
+});
+
+test('grab food termasuk makanan', () => {
+  const food = parseExpenseText('grab food 40k');
+  assert.equal(food.kind === 'expense' && food.draft.category, 'food_beverage');
+  const ride = parseExpenseText('grab 20k');
+  assert.equal(ride.kind === 'expense' && ride.draft.category, 'transportation');
+});

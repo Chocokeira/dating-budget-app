@@ -27,6 +27,14 @@ export function ProfileScreen({ inviteCode, onClose }: { inviteCode?: string; on
     setBusy(false);
   }
 
+  // Tetap tersedia selama belum punya pasangan, walaupun sudah membuat kode sendiri.
+  const joinForm = (
+    <>
+      <Field label="Enter your partner's code" value={code} onChangeText={setCode} autoCapitalize="characters" maxLength={8} />
+      <Button kind="ghost" title="Join" busy={busy} onPress={() => run(() => supabase.rpc('join_couple', { p_code: code }))} />
+    </>
+  );
+
   // Dibuka dari link undangan: tampilkan hanya konfirmasi gabung.
   if (onClose) {
     return (
@@ -61,6 +69,7 @@ export function ProfileScreen({ inviteCode, onClose }: { inviteCode?: string; on
               <Text selectable style={{ fontSize: 32, fontWeight: '800', color: C.pink, letterSpacing: 4 }}>{coupleCode}</Text>
               <Button title="Share code" onPress={() => Share.share({ message: `Join me on Dating Budget!\n${INVITE_URL}?code=${coupleCode}\nOr enter Couple Code: ${coupleCode}` })} />
               <Button kind="ghost" title="Check connection" onPress={refresh} />
+              {joinForm}
             </>
           )}
         </Card>
@@ -68,8 +77,7 @@ export function ProfileScreen({ inviteCode, onClose }: { inviteCode?: string; on
         <Card>
           <Text style={s.h2}>Connect partner</Text>
           <Button title="Create Couple Code" busy={busy} onPress={() => run(() => supabase.rpc('create_couple'))} />
-          <Field label="Or enter your partner's code" value={code} onChangeText={setCode} autoCapitalize="characters" maxLength={8} />
-          <Button kind="ghost" title="Join" onPress={() => run(() => supabase.rpc('join_couple', { p_code: code }))} />
+          {joinForm}
         </Card>
       )}
       <AppearanceSettings />

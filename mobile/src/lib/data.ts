@@ -41,6 +41,7 @@ const MESSAGES: [string, string][] = [
   ['Email not confirmed', 'Email not confirmed. Check your inbox.'],
   ['User already registered', 'This email is already registered.'],
   ['INVALID_CODE', 'Couple Code not found.'],
+  ['OWN_CODE', "That's your own code. Send it to your partner."],
   ['COUPLE_FULL', 'This code is already used by two people.'],
   ['ALREADY_IN_COUPLE', 'Your account is already connected.'],
   ['ONLY_CREATOR_CAN_CHANGE_TYPE', 'Only the person who recorded it can change the type.'],

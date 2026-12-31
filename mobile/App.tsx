@@ -68,7 +68,7 @@ function useInviteCode() {
 }
 
 function Root() {
-  const { session, loading, coupleId } = useApp();
+  const { session, loading, members } = useApp();
   const [invite, clearInvite] = useInviteCode();
   const navState = useRef<any>(undefined); // posisi layar dipertahankan saat tema berganti
   const themeName = themeFor(session?.user.user_metadata);
@@ -82,7 +82,7 @@ function Root() {
     navState.current = undefined;
     return seen ? <AuthScreen /> : <Onboarding onDone={() => { AsyncStorage.setItem('onboarded', '1').catch(() => {}); setSeen(true); }} />;
   }
-  if (invite && !coupleId) {
+  if (invite && members.length < 2) {
     return <ProfileScreen inviteCode={invite} onClose={clearInvite} />;
   }
   return (

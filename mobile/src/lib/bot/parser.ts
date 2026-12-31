@@ -9,8 +9,9 @@ export type Parsed =
   | { kind: 'unsure' };
 
 const KEYWORDS: [string, RegExp][] = [
-  ['transportation', /^(bensin|parkir|tol|ojek|gojek|grab|taksi|angkot|bus|kereta|gas|fuel|parking|taxi|train|ride)$/],
+  // food_beverage diperiksa lebih dulu agar "grab food" tidak masuk transportasi.
   ['food_beverage', /^(makan|minum|sarapan|kopi|jajan|bakso|mie|nasi|ayam|boba|es|dinner|lunch|breakfast|dessert|coffee|food|snack|drink)$/],
+  ['transportation', /^(bensin|parkir|tol|ojek|gojek|grab|taksi|angkot|bus|kereta|gas|fuel|parking|taxi|train|ride)$/],
   ['entertainment', /^(nonton|bioskop|film|game|karaoke|konser|movie|cinema|concert)$/],
   ['shopping', /^(belanja|beli|baju|sepatu|skincare|shopping|clothes|shoes)$/],
 ];

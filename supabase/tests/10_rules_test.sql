@@ -111,4 +111,37 @@ set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
 select set_couple_goals(1, 1);
 reset role;
 select check_eq('orang luar tidak bisa mengubah target', (select sum(savings_goal)::bigint from couples), 1000000);
+-- Dua orang yang sama-sama sudah membuat kode tetap bisa bergabung
+insert into auth.users values
+ ('00000000-0000-0000-0000-00000000000d','d@x.id','{"display_name":"D"}'),
+ ('00000000-0000-0000-0000-00000000000e','e@x.id','{"display_name":"E"}');
+create table solo(who text, id uuid, code text); grant all on solo to authenticated;
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000d';
+insert into solo(who, code) select 'd', create_couple();
+update solo set id = current_couple_id() where who = 'd';
+-- D belum pernah top-up: pengeluaran dating tidak memicu peringatan saldo
+insert into expenses(type,couple_id,name,amount) values ('dating',current_couple_id(),'awal',1000);
+select check_eq('tanpa top-up tidak ada notifikasi saldo', (select count(*) from notifications where kind='low_wallet'), 0);
+select expect_error(format('select join_couple(%L)', (select code from solo where who='d')));
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000e';
+insert into solo(who, code) select 'e', create_couple();
+update solo set id = current_couple_id() where who = 'e';
+select set_couple_goals(700000, 300000);
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000d';
+insert into wallet_contributions(couple_id, amount) values (current_couple_id(), 50000);
+insert into date_plans(couple_id,title,starts_at) values (current_couple_id(),'Solo',now());
+select join_couple((select code from solo where who='e')) is not null;
+select check_eq('data lama ikut pindah', (select count(*) from expenses where name='awal') + (select count(*) from date_plans where title='Solo') + (select count(*) from wallet_contributions), 3);
+select check_eq('target pasangan baru dipertahankan', (select savings_goal + dating_limit from couples), 1000000);
+select check_eq('berdua', (select count(*) from couple_members), 2);
+insert into expenses(type,couple_id,name,amount) values ('dating',current_couple_id(),'lagi',1000);
+select check_eq('saldo rendah setelah top-up diberitahukan', (select count(*) from notifications where kind='low_wallet'), 1);
+-- Yang sudah berpasangan tidak bisa pindah
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
+insert into solo(who, code) select 'c', create_couple();
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000d';
+select expect_error(format('select join_couple(%L)', (select code from solo where who='c')));
+reset role;
+select check_eq('couple lama terhapus', (select count(*) from couples where id in (select id from solo where who='d')), 0);
 \echo SEMUA TES LULUS

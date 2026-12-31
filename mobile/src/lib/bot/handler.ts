@@ -34,7 +34,7 @@ export async function handleMessage(msg: Incoming, deps: Deps): Promise<string> 
       deps.pending.current = null;
       return 'Okay, nothing was saved.';
     }
-    if (pending.stage === 'confirm' && /^(yes|y|ok|oke|ya|iya)$/i.test(text)) {
+    if (pending.stage === 'confirm' && /^(y|yes|ya+|iya+|ok|oke|sip|boleh)[.!]*$/i.test(text)) {
       const draft = pending.draft as Draft;
       // Disetujui setelah diberi tahu belum punya pasangan: simpan sebagai personal.
       const reply = await commit(deps.coupled ? draft : { ...draft, type: 'personal' });
@@ -42,11 +42,18 @@ export async function handleMessage(msg: Incoming, deps: Deps): Promise<string> 
       return reply;
     }
     if (pending.stage === 'amount') {
-      const amount = parseAmount(text);
+      // "50 rb aja" tetap dibaca 50rb
+      const reply = text.toLowerCase()
+        .replace(/\s*\b(aja|saja|deh|ya|dong)\b/g, '')
+        .replace(/(\d)\s+(k|rb|ribu|jt|juta)\b/, '$1$2').trim();
+      const amount = parseAmount(reply);
       if (amount !== null && amount >= 500) {
         deps.pending.current = null;
         return consider({ ...pending.draft, amount } as Draft);
       }
+      // Masih angka yang meragukan: simpan draf dan tanya lagi.
+      if (/^(rp\.?\s*)?\d[\d.,]*(\s*[a-z]+)?$/.test(reply))
+        return `"${text}" is unclear. Reply like 50k or 50000, or "cancel".`;
     }
   }
   deps.pending.current = null; // pesan baru menggantikan draf lama
