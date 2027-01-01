@@ -1,86 +1,117 @@
 import DateTimePicker from '@react-native-community/datetimepicker';
-import { useNavigation, useRoute } from '@react-navigation/native';
+import { useHeaderHeight } from '@react-navigation/elements';
+import { useNavigation, usePreventRemove, useRoute } from '@react-navigation/native';
 import * as Crypto from 'expo-crypto';
-import React, { useState } from 'react';
-import { ScrollView, Text, View } from 'react-native';
-import { Button, Card, ErrorText, Field, s } from '../components/ui';
+import React, { useEffect, useState } from 'react';
+import { KeyboardAvoidingView, ScrollView, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AmountSheet } from '../components/amount';
+import { haptic } from '../components/motion';
+import { ConfirmSheet } from '../components/sheet';
+import { useToast } from '../components/snackbar';
+import { Button, Card, ErrorText, IconButton, ListRow, TextField, s } from '../components/ui';
 import { dateLabel, friendlyError, timeLabel } from '../lib/data';
-import { formatRupiah, parseAmount } from '../lib/money';
+import { formatRupiah } from '../lib/money';
 import type { Plan } from '../lib/plans';
 import { supabase } from '../lib/supabase';
 import { useApp } from '../session';
 
-type Row = { id: string; name: string; amount: string };
+type Row = { id: string; name: string; amount: number };
 
 export function PlanFormScreen() {
   const nav = useNavigation<any>();
   const params = (useRoute().params ?? {}) as { plan?: Plan; date?: string };
   const old = params.plan;
   const { coupleId } = useApp();
+  const toast = useToast();
+  const insets = useSafeAreaInsets();
+  const headerHeight = useHeaderHeight();
   // id dibuat di HP sehingga menekan Simpan lagi setelah gagal tidak membuat data dobel.
   const [planId] = useState(() => old?.id ?? Crypto.randomUUID());
-  const [title, setTitle] = useState(old?.title ?? '');
-  const [date, setDate] = useState(() => {
-    if (old) return new Date(old.starts_at);
-    const d = params.date ? new Date(params.date) : new Date();
-    d.setHours(18, 0, 0, 0);
-    return d;
+  const [initial] = useState(() => {
+    const date = old ? new Date(old.starts_at) : params.date ? new Date(params.date) : new Date();
+    if (!old) date.setHours(18, 0, 0, 0);
+    return {
+      title: old?.title ?? '', date: date.getTime(), location: old?.location ?? '', note: old?.note ?? '',
+      rows: (old?.activities.map((a) => ({ id: a.activity_id, name: a.name, amount: a.planned_amount })) ?? []) as Row[],
+    };
   });
+  const [form, setForm] = useState(initial);
+  const patch = (p: Partial<typeof initial>) => setForm((f) => ({ ...f, ...p }));
   const [picker, setPicker] = useState<'date' | 'time' | null>(null);
-  const [location, setLocation] = useState(old?.location ?? '');
-  const [note, setNote] = useState(old?.note ?? '');
-  const [rows, setRows] = useState<Row[]>(() => old?.activities.map((a) => ({ id: a.activity_id, name: a.name, amount: String(a.planned_amount) }))
-    ?? [{ id: Crypto.randomUUID(), name: '', amount: '' }]);
+  const [activity, setActivity] = useState<Row | null>(null);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [naming, setNaming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [done, setDone] = useState(false);
+  const [leave, setLeave] = useState<any>(null);
 
-  const value = (r: Row) => (r.amount.trim() === '' || r.amount.trim() === '0' ? 0 : parseAmount(r.amount));
-  const total = rows.reduce((n, r) => n + (value(r) ?? 0), 0);
-  const edit = (id: string, patch: Partial<Row>) => setRows(rows.map((r) => (r.id === id ? { ...r, ...patch } : r)));
+  usePreventRemove(JSON.stringify(form) !== JSON.stringify(initial) && !done, ({ data }) => setLeave(data.action));
+  useEffect(() => { if (done) nav.goBack(); }, [done, nav]);
+
+  const date = new Date(form.date);
+  const total = form.rows.reduce((n, r) => n + r.amount, 0);
+  const open = (row: Row) => { setActivity(row); setNaming(false); setSheetOpen(true); };
+
+  function saveActivity(amount: number) {
+    const row = { ...activity!, name: activity!.name.trim(), amount };
+    if (!row.name) return 'Enter an activity name.';
+    patch({ rows: form.rows.some((r) => r.id === row.id) ? form.rows.map((r) => (r.id === row.id ? row : r)) : [...form.rows, row] });
+  }
 
   async function save() {
-    const used = rows.filter((r) => r.name.trim() || r.amount.trim());
-    if (!title.trim()) return setError('Enter a name for the date.');
-    if (used.some((r) => !r.name.trim() || value(r) === null)) return setError('Each activity needs a name and a clear amount (e.g. 50k).');
+    if (!form.title.trim()) return setError('Enter a name for the date.');
     setBusy(true); setError('');
     const plan = await supabase.from('date_plans').upsert({
-      id: planId, couple_id: coupleId, title: title.trim(), starts_at: date.toISOString(),
-      location: location.trim() || null, note: note.trim() || null,
+      id: planId, couple_id: coupleId, title: form.title.trim(), starts_at: date.toISOString(),
+      location: form.location.trim() || null, note: form.note.trim() || null,
     });
     let failed = plan.error;
-    const removed = (old?.activities ?? []).map((a) => a.activity_id).filter((id) => !used.some((r) => r.id === id));
+    const removed = (old?.activities ?? []).map((a) => a.activity_id).filter((id) => !form.rows.some((r) => r.id === id));
     if (!failed && removed.length) failed = (await supabase.from('date_activities').delete().in('id', removed)).error;
-    if (!failed && used.length) {
+    if (!failed && form.rows.length) {
       failed = (await supabase.from('date_activities').upsert(
-        used.map((r, position) => ({ id: r.id, plan_id: planId, name: r.name.trim(), planned_amount: value(r), position })))).error;
+        form.rows.map((r, position) => ({ id: r.id, plan_id: planId, name: r.name, planned_amount: r.amount, position })))).error;
     }
     setBusy(false);
     if (failed) return setError(friendlyError(failed));
-    nav.goBack();
+    haptic.success(); toast('Plan saved'); setDone(true);
   }
 
   return (
-    <ScrollView contentContainerStyle={s.screen} keyboardShouldPersistTaps="handled">
-      <Field label="Date name" value={title} onChangeText={setTitle} maxLength={100} placeholder="Saturday night" />
-      <View style={{ flexDirection: 'row', gap: 8 }}>
-        <Button kind="ghost" title={`  📅 ${dateLabel(date)}  `} onPress={() => setPicker('date')} />
-        <Button kind="ghost" title={`  🕒 ${timeLabel(date)}  `} onPress={() => setPicker('time')} />
+    <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={headerHeight} style={{ flex: 1 }}>
+      <ScrollView contentContainerStyle={s.screen} keyboardShouldPersistTaps="handled">
+        <TextField label="Date name" value={form.title} onChangeText={(title) => patch({ title })} maxLength={100} placeholder="Saturday night" />
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <Button kind="secondary" icon="calendar-outline" title={dateLabel(date)} onPress={() => setPicker('date')} style={{ flex: 1 }} />
+          <Button kind="secondary" icon="time-outline" title={timeLabel(date)} onPress={() => setPicker('time')} style={{ flex: 1 }} />
+        </View>
+        <TextField label="Location" value={form.location} onChangeText={(location) => patch({ location })} onClear={() => patch({ location: '' })} />
+        <Card>
+          <Text style={s.h2}>Activities</Text>
+          {!form.rows.length && <Text style={s.muted}>Add what you will do and its budget.</Text>}
+          {form.rows.map((r) => (
+            <ListRow key={r.id} title={r.name} value={formatRupiah(r.amount)} onPress={() => open(r)}
+              right={<IconButton icon="trash-outline" size={18} label={`Remove ${r.name}`} onPress={() => patch({ rows: form.rows.filter((x) => x.id !== r.id) })} />} />
+          ))}
+          <Button kind="text" icon="add" title="Add activity" onPress={() => open({ id: Crypto.randomUUID(), name: '', amount: 0 })} />
+        </Card>
+        <TextField label="Plan notes" value={form.note} onChangeText={(note) => patch({ note })} multiline />
+      </ScrollView>
+      <View style={{ padding: 16, paddingBottom: insets.bottom + 8, gap: 8 }}>
+        <ErrorText>{error}</ErrorText>
+        <Text style={[s.h2, s.number]}>Total budget: {formatRupiah(total)}</Text>
+        <Button title="Save plan" onPress={save} busy={busy} />
       </View>
       {picker && <DateTimePicker value={date} mode={picker} is24Hour
-        onValueChange={(_e, d) => { setPicker(null); setDate(d); }} onDismiss={() => setPicker(null)} />}
-      <Field label="Location" value={location} onChangeText={setLocation} />
-      {rows.map((r, i) => (
-        <Card key={r.id}>
-          <Field label={`Activity ${i + 1}`} value={r.name} onChangeText={(v) => edit(r.id, { name: v })} maxLength={100} placeholder="Dinner" />
-          <Field label="Budget" value={r.amount} onChangeText={(v) => edit(r.id, { amount: v })} placeholder="100k" />
-          <Button kind="danger" title="Remove activity" onPress={() => setRows(rows.filter((x) => x.id !== r.id))} />
-        </Card>
-      ))}
-      <Button kind="ghost" title="＋ Add activity" onPress={() => setRows([...rows, { id: Crypto.randomUUID(), name: '', amount: '' }])} />
-      <Field label="Plan notes" value={note} onChangeText={setNote} multiline />
-      <Text style={s.h2}>Total budget: {formatRupiah(total)}</Text>
-      <ErrorText>{error}</ErrorText>
-      <Button title="Save plan" onPress={save} busy={busy} />
-    </ScrollView>
+        onValueChange={(_e, d) => { setPicker(null); patch({ date: d.getTime() }); }} onDismiss={() => setPicker(null)} />}
+      <AmountSheet visible={sheetOpen} onClose={() => setSheetOpen(false)} title="Activity" initial={activity?.amount ?? 0} allowZero
+        onSave={saveActivity} hideKeypad={naming}
+        extra={<TextField value={activity?.name ?? ''} placeholder="Dinner" maxLength={100} returnKeyType="done"
+          onChangeText={(name) => setActivity((a) => a && { ...a, name })} onFocus={() => setNaming(true)} onBlur={() => setNaming(false)} />} />
+      <ConfirmSheet visible={!!leave} onClose={() => setLeave(null)} title="Discard changes?" danger confirm="Discard" cancel="Keep editing"
+        onConfirm={() => nav.dispatch(leave)} />
+    </KeyboardAvoidingView>
   );
 }

@@ -1,5 +1,6 @@
 import { CATEGORIES, dateLabel, type Contribution, type Expense } from './data';
 import { formatRupiah } from './money';
+import { C, THEMES } from '../theme';
 import type { Plan } from './plans';
 
 type Bar = { label: string; value: number; color: string };
@@ -23,9 +24,9 @@ export function reportHtml(d: {
 }) {
   const total = d.items.reduce((a, e) => a + e.amount, 0);
   return `<html><head><meta charset="utf-8"><style>
-    body{font-family:sans-serif;color:#43303A;padding:24px;font-size:12px;-webkit-print-color-adjust:exact}
-    h1{color:#E4608C;margin-bottom:0} h2{color:#9B7EDE;margin-top:24px}
-    table{width:100%;border-collapse:collapse} th{background:#FCE3EC;text-align:left} th,td{padding:6px;border-bottom:1px solid #eee}
+    body{font-family:sans-serif;color:${THEMES.pink.text};padding:24px;font-size:12px;-webkit-print-color-adjust:exact}
+    h1{color:${C.primary};margin-bottom:0} h2{color:${C.accent};margin-top:24px}
+    table{width:100%;border-collapse:collapse} th{background:${THEMES.pink.surface};text-align:left} th,td{padding:6px;border-bottom:1px solid ${THEMES.pink.border}}
     tr{page-break-inside:avoid}
   </style></head><body>
   <h1>Spending Report</h1>

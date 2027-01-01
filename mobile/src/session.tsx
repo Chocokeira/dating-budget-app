@@ -15,6 +15,7 @@ type State = {
   error: string | null;
   version: number;          // naik setiap data berubah, layar memuat ulang
   refresh: () => Promise<void>;
+  bump: () => void;          // minta layar memuat ulang setelah perubahan di tempat
 };
 
 const Ctx = createContext<State>(null as unknown as State);
@@ -60,6 +61,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => { refresh(); }, [refresh]);
 
+  const bump = useCallback(() => setVersion((v) => v + 1), []);
+
   // Sinkronisasi real-time: muat ulang saat pasangan mengubah data.
   useEffect(() => {
     if (!userId) return;
@@ -90,7 +93,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 
   const loading = !authReady || (!!userId && loadedFor !== userId);
   return (
-    <Ctx.Provider value={{ session, loading, userId, coupleId: couple.id, coupleCode: couple.code, members: couple.members, goals: { savings: couple.savings ?? 0, datingLimit: couple.datingLimit ?? 0 }, error, version, refresh }}>
+    <Ctx.Provider value={{ session, loading, userId, coupleId: couple.id, coupleCode: couple.code, members: couple.members, goals: { savings: couple.savings ?? 0, datingLimit: couple.datingLimit ?? 0 }, error, version, refresh, bump }}>
       {children}
     </Ctx.Provider>
   );

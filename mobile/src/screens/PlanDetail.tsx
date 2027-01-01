@@ -1,93 +1,95 @@
-import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
-import React, { useCallback, useState } from 'react';
-import { Alert, ScrollView, Text, View } from 'react-native';
-import { Button, Card, ErrorText, ExpenseRow, s } from '../components/ui';
+import { useNavigation, useRoute } from '@react-navigation/native';
+import React, { useLayoutEffect, useState } from 'react';
+import { ScrollView, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { haptic } from '../components/motion';
+import { ConfirmSheet, OptionSheet } from '../components/sheet';
+import { useToast } from '../components/snackbar';
+import { Button, Card, EmptyState, ErrorState, ExpenseRow, IconButton, ProgressBar, Skeleton, s } from '../components/ui';
 import { dateLabel, friendlyError, timeLabel, type Expense } from '../lib/data';
 import { formatRupiah } from '../lib/money';
-import { fetchPlans, type Plan } from '../lib/plans';
+import { fetchPlans } from '../lib/plans';
 import { supabase } from '../lib/supabase';
+import { unwrap, useQuery } from '../lib/useQuery';
 import { useApp } from '../session';
 import { C } from '../theme';
-
-export function Progress({ actual, planned }: { actual: number; planned: number }) {
-  const ratio = planned ? actual / planned : actual ? 2 : 0;
-  const color = ratio > 1 ? C.danger : ratio >= 0.8 ? '#F4A261' : C.lavender;
-  return (
-    <View style={{ gap: 4 }}>
-      <View style={{ height: 10, borderRadius: 5, backgroundColor: C.pinkSoft }}>
-        <View style={{ height: 10, borderRadius: 5, width: `${Math.min(100, ratio * 100)}%`, backgroundColor: color }} />
-      </View>
-      <Text style={{ color: ratio > 1 ? C.danger : C.muted, fontSize: 12 }}>
-        {formatRupiah(actual)} of {formatRupiah(planned)} · {ratio > 1 ? `over by ${formatRupiah(actual - planned)}` : `left ${formatRupiah(planned - actual)}`}
-      </Text>
-    </View>
-  );
-}
 
 export function PlanDetailScreen() {
   const nav = useNavigation<any>();
   const { id } = useRoute().params as { id: string };
-  const { version } = useApp();
-  const [plan, setPlan] = useState<Plan | null>(null);
-  const [expenses, setExpenses] = useState<(Expense & { activity_id: string })[]>([]);
-  const [error, setError] = useState('');
+  const { bump } = useApp();
+  const toast = useToast();
+  const insets = useSafeAreaInsets();
+  const [sheet, setSheet] = useState<'menu' | 'delete' | null>(null);
+  const [busy, setBusy] = useState(false);
 
-  const load = useCallback(async () => {
-    try {
-      const [p] = await fetchPlans(new Date(), new Date(), id);
-      if (!p) return setError('This plan has been deleted.');
-      setPlan(p);
-      const ids = p.activities.map((a) => a.activity_id);
-      const res = ids.length ? await supabase.from('expenses').select('*').in('activity_id', ids).order('spent_at') : { data: [], error: null };
-      if (res.error) throw res.error;
-      setExpenses(res.data as (Expense & { activity_id: string })[]);
-      setError('');
-    } catch (e) { setError(friendlyError(e as Error)); }
-  }, [id]);
-  useFocusEffect(useCallback(() => { load(); }, [load, version]));
+  const q = useQuery(`plan:${id}`, async () => {
+    const [plan] = await fetchPlans(new Date(), new Date(), id);
+    const ids = plan?.activities.map((a) => a.activity_id) ?? [];
+    const expenses = ids.length ? unwrap(await supabase.from('expenses').select('*').in('activity_id', ids).order('spent_at')) as Expense[] : [];
+    return { plan: plan ?? null, expenses };
+  });
+  const plan = q.data?.plan;
 
-  if (!plan) return <View style={s.screen}><ErrorText>{error}</ErrorText></View>;
+  useLayoutEffect(() => {
+    nav.setOptions({ headerRight: plan ? () => <IconButton icon="ellipsis-vertical" label="Plan options" onPress={() => setSheet('menu')} /> : undefined });
+  }, [nav, !!plan]);
+
+  if (!q.data) return <View style={s.screen}><ErrorState message={q.error} onRetry={q.reload} />{!q.error && <Skeleton rows={4} height={96} />}</View>;
+  if (!plan) return <View style={s.screen}><EmptyState icon="calendar-outline" text="This plan has been deleted." action="Go back" onAction={() => nav.goBack()} /></View>;
 
   async function toggleDone() {
-    const { error: e } = await supabase.from('date_plans').update({ completed_at: plan!.completed_at ? null : new Date().toISOString() }).eq('id', id);
-    if (e) setError(friendlyError(e)); else load();
+    setBusy(true);
+    const { error } = await supabase.from('date_plans').update({ completed_at: plan!.completed_at ? null : new Date().toISOString() }).eq('id', id);
+    setBusy(false);
+    if (error) return toast(friendlyError(error));
+    haptic.success(); bump();
   }
-  const remove = () => Alert.alert('Delete plan?', 'Recorded transactions are kept.', [
-    { text: 'Cancel', style: 'cancel' },
-    { text: 'Delete', style: 'destructive', onPress: async () => {
-      const { error: e } = await supabase.from('date_plans').delete().eq('id', id);
-      if (e) setError(friendlyError(e)); else nav.goBack();
-    } },
-  ]);
+  async function remove() {
+    const { error } = await supabase.from('date_plans').delete().eq('id', id);
+    if (error) return toast(friendlyError(error));
+    haptic.warning(); toast('Plan deleted'); nav.goBack();
+  }
 
+  const saved = plan.planned - plan.actual;
   return (
-    <ScrollView contentContainerStyle={s.screen}>
-      <Card style={{ backgroundColor: C.lavenderSoft }}>
-        <Text style={s.h1}>{plan.title}</Text>
-        <Text style={s.muted}>{dateLabel(new Date(plan.starts_at))} · {timeLabel(new Date(plan.starts_at))}{plan.location ? ` · ${plan.location}` : ''}</Text>
-        {!!plan.note && <Text style={{ color: C.text }}>{plan.note}</Text>}
-        <Progress actual={plan.actual} planned={plan.planned} />
-      </Card>
-      {plan.completed_at && (
-        <Card style={{ backgroundColor: plan.actual > plan.planned ? C.pinkSoft : C.peach }}>
-          <Text style={s.h2}>Date summary 🎉</Text>
-          <Text style={{ color: C.text }}>Planned {formatRupiah(plan.planned)}{'\n'}Spent {formatRupiah(plan.actual)}{'\n'}
-            {plan.actual > plan.planned ? `Over by ${formatRupiah(plan.actual - plan.planned)}` : `Saved ${formatRupiah(plan.planned - plan.actual)}`}</Text>
+    <View style={{ flex: 1 }}>
+      <ScrollView contentContainerStyle={s.screen}>
+        <ErrorState message={q.error} onRetry={q.reload} />
+        <Card style={{ backgroundColor: C.accentSoft }}>
+          <Text style={s.h1}>{plan.title}</Text>
+          <Text style={s.muted}>{dateLabel(new Date(plan.starts_at))} · {timeLabel(new Date(plan.starts_at))}{plan.location ? ` · ${plan.location}` : ''}</Text>
+          {!!plan.note && <Text style={s.body}>{plan.note}</Text>}
+          <ProgressBar actual={plan.actual} planned={plan.planned} />
         </Card>
-      )}
-      <ErrorText>{error}</ErrorText>
-      {plan.activities.map((a) => (
-        <Card key={a.activity_id}>
-          <Text style={s.h2}>{a.name}</Text>
-          <Progress actual={a.actual_amount} planned={a.planned_amount} />
-          {expenses.filter((e) => e.activity_id === a.activity_id).map((e) =>
-            <ExpenseRow key={e.id} item={e} onPress={() => nav.navigate('ExpenseForm', { expense: e })} />)}
-          <Button kind="ghost" title="＋ Add expense" onPress={() => nav.navigate('ExpenseForm', { preset: { name: a.name, activityId: a.activity_id } })} />
-        </Card>
-      ))}
-      <Button title={plan.completed_at ? 'Reopen' : 'Mark as done'} onPress={toggleDone} />
-      <Button kind="ghost" title="Edit plan" onPress={() => nav.navigate('PlanForm', { plan })} />
-      <Button kind="danger" title="Delete plan" onPress={remove} />
-    </ScrollView>
+        {plan.completed_at && (
+          <Card style={{ backgroundColor: saved < 0 ? C.primarySoft : C.peach }}>
+            <Text style={s.h2}>Date summary</Text>
+            <Text style={[s.body, s.number]}>Planned {formatRupiah(plan.planned)}{'\n'}Spent {formatRupiah(plan.actual)}{'\n'}{saved < 0 ? `Over by ${formatRupiah(-saved)}` : `Saved ${formatRupiah(saved)}`}</Text>
+          </Card>
+        )}
+        {!plan.activities.length && <EmptyState icon="list-outline" text="No activities yet." action="Edit plan" onAction={() => nav.navigate('PlanForm', { plan })} />}
+        {plan.activities.map((a) => (
+          <Card key={a.activity_id}>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <Text style={[s.h2, { flex: 1 }]}>{a.name}</Text>
+              <IconButton icon="add-circle" size={28} color={C.primary} label={`Add expense for ${a.name}`}
+                onPress={() => nav.navigate('ExpenseForm', { preset: { name: a.name, activityId: a.activity_id } })} />
+            </View>
+            <ProgressBar actual={a.actual_amount} planned={a.planned_amount} />
+            {q.data!.expenses.filter((e) => e.activity_id === a.activity_id).map((e) =>
+              <ExpenseRow key={e.id} item={e} onPress={() => nav.navigate('ExpenseForm', { expense: e })} />)}
+          </Card>
+        ))}
+      </ScrollView>
+      <View style={{ padding: 16, paddingBottom: insets.bottom + 8 }}>
+        <Button title={plan.completed_at ? 'Reopen' : 'Mark as done'} onPress={toggleDone} busy={busy} />
+      </View>
+      <OptionSheet visible={sheet === 'menu'} onClose={() => setSheet((v) => (v === 'menu' ? null : v))} title={plan.title}
+        options={[{ value: 'edit', label: 'Edit plan', icon: 'create-outline' }, { value: 'delete', label: 'Delete plan', icon: 'trash-outline' }]}
+        onSelect={(v) => (v === 'edit' ? nav.navigate('PlanForm', { plan }) : setSheet('delete'))} />
+      <ConfirmSheet visible={sheet === 'delete'} onClose={() => setSheet(null)} title="Delete plan?" danger confirm="Delete"
+        message="Recorded transactions are kept." onConfirm={remove} />
+    </View>
   );
 }

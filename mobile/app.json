@@ -2,10 +2,10 @@
   "expo": {
     "name": "Dating Budget",
     "slug": "dating-budget",
-    "version": "2.0.0",
+    "version": "2.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "android": {
       "adaptiveIcon": {
         "backgroundColor": "#F9D5E2",
@@ -13,7 +13,7 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.chocokeira.datingbudget",
-      "versionCode": 4
+      "versionCode": 5
     },
     "plugins": [
       "expo-font",

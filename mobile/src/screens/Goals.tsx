@@ -1,46 +1,62 @@
-import { useNavigation } from '@react-navigation/native';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { useState } from 'react';
-import { ScrollView, Text } from 'react-native';
-import { Button, ErrorText, Field, s } from '../components/ui';
-import { friendlyError } from '../lib/data';
-import { parseAmount } from '../lib/money';
+import { ScrollView, Text, View } from 'react-native';
+import { AmountSheet } from '../components/amount';
+import { useToast } from '../components/snackbar';
+import { Button, Card, EmptyState, IconCircle, PressableScale, s } from '../components/ui';
+import { friendlyError, type IconName } from '../lib/data';
+import { formatRupiah } from '../lib/money';
 import { supabase } from '../lib/supabase';
 import { useApp } from '../session';
+import { C } from '../theme';
+import { useNavigation } from '@react-navigation/native';
 
-const read = (v: string) => (v.trim() === '' || v.trim() === '0' ? 0 : parseAmount(v));
-const initial = (n: number) => (n ? String(n) : '');
+type Key = 'personal' | 'dating' | 'savings';
 
 export function GoalsScreen() {
-  const nav = useNavigation();
+  const nav = useNavigation<any>();
   const { session, coupleId, goals, refresh } = useApp();
-  const [personal, setPersonal] = useState(initial(Number(session?.user.user_metadata?.personal_limit ?? 0)));
-  const [dating, setDating] = useState(initial(goals.datingLimit));
-  const [savings, setSavings] = useState(initial(goals.savings));
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const toast = useToast();
+  const [editing, setEditing] = useState<Key | null>(null);
+  const [last, setLast] = useState<Key>('personal');
+  const values: Record<Key, number> = { personal: Number(session?.user.user_metadata?.personal_limit ?? 0), dating: goals.datingLimit, savings: goals.savings };
+  const cards: { key: Key; title: string; hint: string; icon: IconName }[] = [
+    { key: 'personal', title: 'My monthly limit', hint: 'Your personal spending', icon: 'person-outline' },
+    ...(coupleId ? [
+      { key: 'dating' as const, title: 'Dating monthly limit', hint: 'Shared date spending', icon: 'heart-outline' as const },
+      { key: 'savings' as const, title: 'Savings goal', hint: 'Dating Wallet balance to reach', icon: 'trophy-outline' as const },
+    ] : []),
+  ];
 
-  async function save() {
-    const p = read(personal), d = read(dating), v = read(savings);
-    if (p === null || d === null || v === null) return setError('Amount is unclear. Try 500k or 2jt. Leave empty to turn a target off.');
-    setBusy(true); setError('');
-    let failed = (await supabase.auth.updateUser({ data: { personal_limit: p } })).error as { message: string } | null;
-    if (!failed && coupleId) failed = (await supabase.rpc('set_couple_goals', { p_savings: v, p_limit: d })).error;
-    if (!failed) await refresh();
-    setBusy(false);
-    if (failed) setError(friendlyError(failed)); else nav.goBack();
+  async function save(key: Key, amount: number) {
+    const { error } = key === 'personal'
+      ? await supabase.auth.updateUser({ data: { personal_limit: amount } })
+      : await supabase.rpc('set_couple_goals', { p_savings: key === 'savings' ? amount : goals.savings, p_limit: key === 'dating' ? amount : goals.datingLimit });
+    if (error) return friendlyError(error);
+    await refresh();
+    toast(amount ? 'Target saved' : 'Target turned off');
   }
+  const open = (key: Key) => { setLast(key); setEditing(key); };
 
   return (
-    <ScrollView contentContainerStyle={s.screen} keyboardShouldPersistTaps="handled">
-      <Field label="My personal spending limit per month" value={personal} onChangeText={setPersonal} placeholder="1.5jt" />
-      {coupleId ? (
-        <>
-          <Field label="Our dating spending limit per month" value={dating} onChangeText={setDating} placeholder="800k" />
-          <Field label="Our savings goal (Dating Wallet balance)" value={savings} onChangeText={setSavings} placeholder="5jt" />
-        </>
-      ) : <Text style={s.muted}>Connect a partner to set shared targets.</Text>}
-      <ErrorText>{error}</ErrorText>
-      <Button title="Save targets" onPress={save} busy={busy} />
+    <ScrollView contentContainerStyle={s.screen}>
+      {cards.map((c) => (
+        <PressableScale key={c.key} onPress={() => open(c.key)} accessibilityLabel={`${c.title}, edit`}>
+          <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <IconCircle icon={c.icon} color={C.accent} />
+            <View style={{ flex: 1 }}>
+              <Text style={s.body}>{c.title}</Text>
+              <Text style={s.muted}>{c.hint}</Text>
+              <Text style={[s.h1, s.number, !values[c.key] && { color: C.muted }]}>{values[c.key] ? formatRupiah(values[c.key]) : 'Off'}</Text>
+            </View>
+            <Ionicons name="create-outline" size={20} color={C.muted} />
+          </Card>
+        </PressableScale>
+      ))}
+      {!coupleId && <EmptyState icon="people-outline" text="Connect a partner to set shared targets." action="Connect partner" onAction={() => nav.navigate('Partner')} />}
+      <AmountSheet visible={editing !== null} onClose={() => setEditing(null)} title={cards.find((c) => c.key === last)?.title ?? ''}
+        initial={values[last]} allowZero onSave={(n) => save(last, n)}
+        extra={values[last] ? <Button kind="text" title="Turn off" onPress={async () => { const failed = await save(last, 0); if (failed) toast(failed); else setEditing(null); }} /> : undefined} />
     </ScrollView>
   );
 }

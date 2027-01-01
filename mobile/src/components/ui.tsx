@@ -1,77 +1,260 @@
-import React, { useRef } from 'react';
-import { ActivityIndicator, Animated, Pressable, StyleSheet, Text, TextInput, View, type TextInputProps, type ViewStyle } from 'react-native';
-import { C, THEMES, shadow, type ThemeName } from '../theme';
-import { CATEGORIES, dateLabel, type Expense } from '../lib/data';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import React, { forwardRef, useEffect, useRef, useState } from 'react';
+import {
+  ActivityIndicator, Animated, Appearance, Easing, Pressable, StyleSheet, Text, TextInput, View,
+  type AccessibilityRole, type PressableProps, type StyleProp, type TextInputProps, type ViewStyle,
+} from 'react-native';
+import { CATEGORIES, METHODS, timeLabel, type Expense, type IconName } from '../lib/data';
+import { dayTitle } from '../lib/dates';
 import { formatRupiah } from '../lib/money';
+import { C, CATEGORY_COLORS, THEMES, tint, type ThemeName } from '../theme';
+import { dur, reduceMotion } from './motion';
 
-export function Card({ children, style }: { children: React.ReactNode; style?: ViewStyle }) {
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+
+/** Dasar semua elemen yang bisa ditekan: mengecil sedikit saat disentuh. */
+export function PressableScale({ style, onPressIn, onPressOut, children, ...props }: Omit<PressableProps, 'style'> & { style?: StyleProp<ViewStyle> }) {
+  const scale = useRef(new Animated.Value(1)).current;
+  return (
+    <AnimatedPressable
+      accessibilityRole="button"
+      {...props}
+      onPressIn={(e) => { Animated.timing(scale, { toValue: reduceMotion() ? 1 : 0.97, duration: dur(100), useNativeDriver: true }).start(); onPressIn?.(e); }}
+      onPressOut={(e) => { Animated.spring(scale, { toValue: 1, useNativeDriver: true }).start(); onPressOut?.(e); }}
+      style={[style, { transform: [{ scale }] }]}>
+      {children}
+    </AnimatedPressable>
+  );
+}
+
+export function Card({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
   return <View style={[s.card, style]}>{children}</View>;
 }
 
-export function Button({ title, onPress, busy, kind = 'primary' }: { title: string; onPress: () => void; busy?: boolean; kind?: 'primary' | 'ghost' | 'danger' }) {
-  const scale = useRef(new Animated.Value(1)).current;
-  const to = (v: number) => Animated.spring(scale, { toValue: v, useNativeDriver: true }).start();
+export type ButtonKind = 'primary' | 'secondary' | 'text' | 'danger';
+export function Button({ title, onPress, busy, disabled, kind = 'primary', icon, style }: {
+  title: string; onPress: () => void; busy?: boolean; disabled?: boolean; kind?: ButtonKind; icon?: IconName; style?: StyleProp<ViewStyle>;
+}) {
+  const color = disabled ? C.muted : kind === 'primary' ? C.onPrimary : kind === 'danger' ? C.danger : C.accentText;
+  const background = disabled ? C.surface : kind === 'primary' ? C.primary : kind === 'secondary' ? C.accentSoft : kind === 'danger' ? C.primarySoft : 'transparent';
   return (
-    <Animated.View style={{ transform: [{ scale }] }}>
-      <Pressable disabled={busy} onPress={onPress} onPressIn={() => to(0.96)} onPressOut={() => to(1)}
-        style={[s.button, kind === 'ghost' && { backgroundColor: C.lavenderSoft }, kind === 'danger' && { backgroundColor: C.pinkSoft }]}>
-        {busy ? <ActivityIndicator color={kind === 'primary' ? '#fff' : C.pink} />
-          : <Text style={[s.buttonText, kind === 'ghost' && { color: C.accentText }, kind === 'danger' && { color: C.danger }]}>{title}</Text>}
-      </Pressable>
-    </Animated.View>
+    <PressableScale disabled={busy || disabled} onPress={onPress} accessibilityState={{ disabled: !!(busy || disabled), busy: !!busy }}
+      style={[s.button, { backgroundColor: background }, style]}>
+      {busy ? <ActivityIndicator color={color} /> : (
+        <>
+          {icon && <Ionicons name={icon} size={18} color={color} />}
+          <Text maxFontSizeMultiplier={1.3} style={{ color, fontWeight: '700', fontSize: 15, textAlign: 'center', flexShrink: 1 }}>{title}</Text>
+        </>
+      )}
+    </PressableScale>
   );
 }
 
-export function Field({ label, ...props }: TextInputProps & { label: string }) {
+export function IconButton({ icon, label, onPress, color, size = 24, disabled, style, role }: {
+  icon: IconName; label: string; onPress: () => void; color?: string; size?: number; disabled?: boolean; style?: StyleProp<ViewStyle>; role?: AccessibilityRole;
+}) {
   return (
-    <View style={{ gap: 6 }}>
-      <Text style={s.label}>{label}</Text>
-      <TextInput placeholderTextColor={C.muted} style={s.input} {...props} />
-    </View>
+    <PressableScale onPress={onPress} disabled={disabled} accessibilityLabel={label} accessibilityRole={role ?? 'button'} style={[s.iconButton, style]}>
+      <Ionicons name={icon} size={size} color={color ?? C.text} />
+    </PressableScale>
   );
 }
 
-export function Chips<T extends string>({ options, value, onChange }: { options: { value: T; label: string }[]; value: T; onChange: (v: T) => void }) {
-  return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-      {options.map((o) => (
-        <Pressable key={o.value} onPress={() => onChange(o.value)} style={[s.chip, value === o.value && { backgroundColor: C.pink }]}>
-          <Text style={{ color: value === o.value ? '#fff' : C.text }}>{o.label}</Text>
-        </Pressable>
-      ))}
-    </View>
-  );
-}
+export type InputRef = React.ComponentRef<typeof TextInput>;
 
-export function ExpenseRow({ item, onPress }: { item: Expense; onPress: () => void }) {
+export const TextField = forwardRef<InputRef, TextInputProps & {
+  label?: string; error?: string; onClear?: () => void; right?: React.ReactNode; icon?: IconName;
+}>(function TextField({ label, error, onClear, right, icon, style, onFocus, onBlur, ...props }, ref) {
+  const [focused, setFocused] = useState(false);
   return (
-    <Pressable onPress={onPress} style={s.row}>
-      <View style={s.icon}><Text style={{ fontSize: 20 }}>{CATEGORIES[item.category].emoji}</Text></View>
-      <View style={{ flex: 1 }}>
-        <Text numberOfLines={1} style={{ color: C.text, fontWeight: '600' }}>{item.name}</Text>
-        <Text style={{ color: C.muted, fontSize: 12 }}>{dateLabel(new Date(item.spent_at))} · {item.type === 'dating' ? '💞 Dating' : '🔒 Personal'}</Text>
+    <View style={{ gap: 4 }}>
+      {!!label && <Text style={s.label}>{label}</Text>}
+      <View style={[s.inputBox, focused && { borderColor: C.primary }, !!error && { borderColor: C.danger }]}>
+        {icon && <Ionicons name={icon} size={20} color={C.muted} />}
+        <TextInput ref={ref} placeholderTextColor={C.muted} accessibilityLabel={label ?? props.placeholder}
+          style={[s.input, style]} onFocus={(e) => { setFocused(true); onFocus?.(e); }} onBlur={(e) => { setFocused(false); onBlur?.(e); }} {...props} />
+        {onClear && !!props.value && <IconButton icon="close-circle" label="Clear" size={18} color={C.muted} onPress={onClear} style={{ minWidth: 32 }} />}
+        {right}
       </View>
-      <Text style={{ color: C.text, fontWeight: '700' }}>{formatRupiah(item.amount)}</Text>
-    </Pressable>
+      {!!error && <Text style={{ color: C.danger, fontSize: 13 }}>{error}</Text>}
+    </View>
+  );
+});
+
+export function SegmentedControl<T extends string>({ options, value, onChange, disabled }: {
+  options: { value: T; label: string }[]; value: T; onChange: (v: T) => void; disabled?: boolean;
+}) {
+  const [width, setWidth] = useState(0);
+  const index = Math.max(0, options.findIndex((o) => o.value === value));
+  const item = width / options.length;
+  const x = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.timing(x, { toValue: index * item, duration: dur(200), useNativeDriver: true }).start();
+  }, [index, item, x]);
+  return (
+    <View style={[s.segment, disabled && { opacity: 0.6 }]}>
+      <View style={{ flexDirection: 'row' }} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+        {width > 0 && <Animated.View style={[s.segmentThumb, { width: item, transform: [{ translateX: x }] }]} />}
+        {options.map((o) => (
+          <Pressable key={o.value} disabled={disabled} onPress={() => onChange(o.value)} accessibilityRole="tab"
+            accessibilityState={{ selected: o.value === value }} style={s.segmentItem}>
+            <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={{ color: o.value === value ? C.onPrimary : C.text, fontWeight: '600', fontSize: 13 }}>{o.label}</Text>
+          </Pressable>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+export function IconCircle({ icon, color, size = 40 }: { icon: IconName; color: string; size?: number }) {
+  return (
+    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: tint(color), alignItems: 'center', justifyContent: 'center' }}>
+      <Ionicons name={icon} size={size / 2} color={color} />
+    </View>
+  );
+}
+
+export function Avatar({ name, size = 40 }: { name: string; size?: number }) {
+  return (
+    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: C.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+      <Text maxFontSizeMultiplier={1} style={{ color: C.text, fontWeight: '800', fontSize: size * 0.4 }}>{(name.trim()[0] ?? '?').toUpperCase()}</Text>
+    </View>
+  );
+}
+
+export function ListRow({ icon, iconColor, left, title, subtitle, value, valueColor, onPress, onLongPress, right }: {
+  icon?: IconName; iconColor?: string; left?: React.ReactNode; title: string; subtitle?: string;
+  value?: string; valueColor?: string; onPress?: () => void; onLongPress?: () => void; right?: React.ReactNode;
+}) {
+  return (
+    <PressableScale onPress={onPress} onLongPress={onLongPress} disabled={!onPress && !onLongPress} style={s.row}>
+      {left ?? (icon && <IconCircle icon={icon} color={iconColor ?? C.accent} />)}
+      <View style={{ flex: 1 }}>
+        <Text numberOfLines={1} style={{ color: C.text, fontSize: 15, fontWeight: '600' }}>{title}</Text>
+        {!!subtitle && <Text numberOfLines={3} style={s.muted}>{subtitle}</Text>}
+      </View>
+      {!!value && <Text style={[s.number, { color: valueColor ?? C.text, fontWeight: '700', fontSize: 15 }]}>{value}</Text>}
+      {right}
+    </PressableScale>
+  );
+}
+
+export function FadeIn({ children, enabled = true }: { children: React.ReactNode; enabled?: boolean }) {
+  const v = useRef(new Animated.Value(enabled ? 0 : 1)).current;
+  useEffect(() => { Animated.timing(v, { toValue: 1, duration: dur(250), useNativeDriver: true }).start(); }, [v]);
+  return <Animated.View style={{ opacity: v }}>{children}</Animated.View>;
+}
+
+export function ExpenseRow({ item, onPress, onLongPress }: { item: Expense; onPress: () => void; onLongPress?: () => void }) {
+  const category = CATEGORIES[item.category];
+  const date = new Date(item.spent_at);
+  // Hanya transaksi yang baru saja dibuat yang dianimasikan.
+  const isNew = !!item.created_at && Date.now() - new Date(item.created_at).getTime() < 8000;
+  return (
+    <FadeIn enabled={isNew}>
+      <ListRow icon={category.icon} iconColor={CATEGORY_COLORS[item.category]} title={item.name}
+        subtitle={`${dayTitle(date)} ${timeLabel(date)} · ${item.type === 'dating' ? 'Dating' : 'Personal'} · ${METHODS[item.method]?.label ?? 'Other'}`}
+        value={formatRupiah(item.amount)} onPress={onPress} onLongPress={onLongPress} />
+    </FadeIn>
+  );
+}
+
+/** Satu komponen untuk semua progres; lebar bergerak dari nilai lama ke baru. */
+export function ProgressBar({ actual, planned, color, caption = true }: { actual: number; planned: number; color?: string; caption?: boolean }) {
+  const ratio = planned ? actual / planned : actual ? 2 : 0;
+  const isGoal = !!color; // progres tabungan: melewati target itu bagus
+  const fill = color ?? (ratio > 1 ? C.danger : ratio >= 0.8 ? C.warning : C.accent);
+  const width = useRef(new Animated.Value(0)).current;
+  const target = Math.max(0, Math.min(1, ratio));
+  useEffect(() => {
+    Animated.timing(width, { toValue: target, duration: dur(450), easing: Easing.out(Easing.quad), useNativeDriver: false }).start();
+  }, [target, width]);
+  return (
+    <View style={{ gap: 4 }}>
+      <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: Math.round(target * 100) }} style={s.track}>
+        <Animated.View style={{ height: 8, borderRadius: 4, backgroundColor: fill, width: width.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) }} />
+      </View>
+      {caption && (
+        <Text style={[s.muted, s.number, !isGoal && ratio > 1 && { color: C.danger }]}>
+          {formatRupiah(actual)} of {formatRupiah(planned)} · {isGoal ? `${Math.round(target * 100)}%` : ratio > 1 ? `over by ${formatRupiah(actual - planned)}` : `left ${formatRupiah(planned - actual)}`}
+        </Text>
+      )}
+    </View>
+  );
+}
+
+export function Skeleton({ rows = 3, height = 56 }: { rows?: number; height?: number }) {
+  return (
+    <View accessibilityLabel="Loading" style={{ gap: 8 }}>
+      {Array.from({ length: rows }, (_, i) => <View key={i} style={{ height, borderRadius: 16, backgroundColor: C.surface }} />)}
+    </View>
+  );
+}
+
+export function EmptyState({ icon, text, action, onAction }: { icon: IconName; text: string; action?: string; onAction?: () => void }) {
+  return (
+    <View style={{ alignItems: 'center', gap: 12, paddingVertical: 24 }}>
+      <IconCircle icon={icon} color={C.accent} size={64} />
+      <Text style={[s.muted, { textAlign: 'center', fontSize: 15 }]}>{text}</Text>
+      {action && onAction && <Button kind="secondary" title={action} onPress={onAction} style={{ paddingHorizontal: 24 }} />}
+    </View>
+  );
+}
+
+export function ErrorState({ message, onRetry }: { message?: string | null; onRetry: () => void }) {
+  if (!message) return null;
+  return (
+    <View style={[s.card, { borderColor: C.danger }]}>
+      <Text style={{ color: C.danger, fontSize: 15 }}>{message}</Text>
+      <Button kind="secondary" title="Retry" onPress={onRetry} />
+    </View>
   );
 }
 
 export const ErrorText = ({ children }: { children?: string | null }) =>
-  children ? <Text style={{ color: C.danger }}>{children}</Text> : null;
+  children ? <Text style={{ color: C.danger, fontSize: 13 }}>{children}</Text> : null;
+
+/** < Judul >, judul di tengah. */
+export function Switcher({ title, onPrevious, onNext }: { title: string; onPrevious: () => void; onNext: () => void }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+      <IconButton icon="chevron-back" label="Previous" onPress={onPrevious} />
+      <Text numberOfLines={1} style={[s.h2, { flex: 1, textAlign: 'center' }]}>{title}</Text>
+      <IconButton icon="chevron-forward" label="Next" onPress={onNext} />
+    </View>
+  );
+}
+
+export function Fab({ label, onPress }: { label: string; onPress: () => void }) {
+  return (
+    <PressableScale onPress={onPress} accessibilityLabel={label} style={s.fab}>
+      <Ionicons name="add" size={22} color={C.onPrimary} />
+      <Text maxFontSizeMultiplier={1.2} style={{ color: C.onPrimary, fontWeight: '700', fontSize: 15 }}>{label}</Text>
+    </PressableScale>
+  );
+}
 
 const makeStyles = () => StyleSheet.create({
-  screen: { padding: 16, gap: 12, paddingBottom: 32 },
-  card: { backgroundColor: C.card, borderRadius: 22, padding: 16, gap: 10, ...shadow },
-  button: { backgroundColor: C.pink, borderRadius: 18, paddingVertical: 14, alignItems: 'center' },
-  buttonText: { color: '#fff', fontWeight: '700', fontSize: 16 },
+  screen: { padding: 16, gap: 16, paddingBottom: 32 },
+  card: { backgroundColor: C.card, borderRadius: 16, padding: 16, gap: 8, borderWidth: 1, borderColor: C.border },
+  floating: { shadowColor: C.shadow, shadowOpacity: 0.2, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 6 },
+  button: { flexDirection: 'row', gap: 8, borderRadius: 14, minHeight: 48, paddingHorizontal: 16, paddingVertical: 8, alignItems: 'center', justifyContent: 'center' },
+  iconButton: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   label: { color: C.muted, fontSize: 13, fontWeight: '600' },
-  input: { backgroundColor: C.card, borderWidth: 1, borderColor: C.pinkSoft, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 12, color: C.text, fontSize: 16 },
-  chip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 16, backgroundColor: C.pinkSoft },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 },
-  icon: { width: 44, height: 44, borderRadius: 16, backgroundColor: C.lavenderSoft, alignItems: 'center', justifyContent: 'center' },
-  h1: { fontSize: 24, fontWeight: '800', color: C.text },
+  inputBox: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.card, borderWidth: 1, borderColor: C.border, borderRadius: 14, paddingHorizontal: 12, minHeight: 48 },
+  input: { flex: 1, minWidth: 0, color: C.text, fontSize: 15, paddingVertical: 8 },
+  segment: { backgroundColor: C.surface, borderRadius: 14, padding: 4 },
+  segmentThumb: { position: 'absolute', top: 0, bottom: 0, left: 0, borderRadius: 10, backgroundColor: C.primary },
+  segmentItem: { flex: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, minHeight: 56 },
+  track: { height: 8, borderRadius: 4, backgroundColor: C.surface, overflow: 'hidden' },
+  fab: { position: 'absolute', right: 16, bottom: 16, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.primary, borderRadius: 28, paddingHorizontal: 20, minHeight: 56, shadowColor: C.shadow, shadowOpacity: 0.25, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 6 },
+  hero: { fontSize: 36, fontWeight: '800', color: C.text, fontVariant: ['tabular-nums'] },
+  h1: { fontSize: 20, fontWeight: '700', color: C.text },
   h2: { fontSize: 16, fontWeight: '700', color: C.text },
-  muted: { color: C.muted },
+  body: { fontSize: 15, color: C.text },
+  muted: { fontSize: 13, color: C.muted },
+  number: { fontVariant: ['tabular-nums'] },
 });
 
 export const s = makeStyles();
@@ -79,4 +262,6 @@ export const s = makeStyles();
 export function applyTheme(name: ThemeName) {
   Object.assign(C, THEMES[name]);
   Object.assign(s, makeStyles());
+  Appearance.setColorScheme?.(C.dark ? 'dark' : 'light'); // dialog dan date picker ikut gelap (tidak ada di web)
 }
+

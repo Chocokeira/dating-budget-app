@@ -18,7 +18,12 @@ Aturan penting: jangan pernah mengirim atau menyimpan secret key, token, atau pa
 # 1. Database
 
 1. Buka proyek di supabase.com, lalu **SQL Editor**.
-2. Jalankan berurutan `0003_notifications.sql`, `0004_english_notifications.sql`, dan `0005_goals.sql` dari folder `supabase/migrations`. Lewati file yang sudah pernah kamu jalankan. File 0005 wajib untuk versi 2.0.
+2. Jalankan berurutan file berikut dari folder `supabase/migrations`, dan lewati yang sudah pernah kamu jalankan:
+    - `0003_notifications.sql`
+    - `0004_english_notifications.sql`
+    - `0005_goals.sql` (wajib sejak versi 2.0)
+    - `0006_join_from_solo.sql` (wajib agar pengguna yang sudah memakai mode solo bisa bergabung dengan pasangan)
+    - `0007_wallet_notif_only_if_used.sql` (notifikasi saldo menipis hanya muncul jika wallet dipakai)
 3. Jika muncul galat tentang `pg_cron`, aktifkan dulu di **Database > Extensions**, lalu jalankan ulang file tersebut.
 
 # 2. APK
@@ -45,7 +50,7 @@ Tanpa bagian ini, chat tetap bisa mencatat kalimat singkat seperti `coffee 25k` 
 
 1. Buka aistudio.google.com, pilih **Get API key**, buat key.
 2. Di Supabase buka **Edge Functions > Secrets**, tambahkan `GEMINI_API_KEY` berisi key tadi. Opsional: `GEMINI_MODEL` (bawaan `gemini-3.5-flash-lite`).
-3. Buka tab **Chat** di aplikasi, lalu coba kalimat bebas, foto struk (📷 atau 🖼️), dan voice note (🎤, tekan ⏹️ untuk mengirim).
+3. Buka tab **Chat** di aplikasi, lalu coba kalimat bebas, foto struk (tombol klip), dan voice note (tombol mikrofon, lalu **Send**).
 
 Catatan privasi: pada paket gratis, isi pesan, foto, dan suara dapat dipakai Google untuk meningkatkan produknya. Gunakan paket berbayar untuk data pengguna asli.
 
@@ -60,6 +65,16 @@ Tanpa bagian ini, pengingat jadwal tetap dijadwalkan di HP, dan peringatan budge
 5. Di Supabase buka **Database > Webhooks**, buat webhook: tabel `notifications`, event **Insert**, tipe HTTP POST ke `https://ogrkfwlbxuurrkqqjwld.supabase.co/functions/v1/push`, dengan header `x-webhook-secret` berisi nilai yang sama.
 6. Build ulang APK (**Actions > Build APK Android > Re-run all jobs**), instal, lalu buka aplikasi dan izinkan notifikasi.
 
+# Peta menu
+
+| Menu | Isi |
+|---|---|
+| Home | Kalender pengeluaran, target, rencana date, tombol **Add expense**, notifikasi (ikon lonceng) |
+| Reports | Ringkasan per hari, minggu, bulan, tahun; grafik; ekspor PDF |
+| Chat | Catat pengeluaran lewat teks, struk, atau suara |
+| Wallet | Saldo virtual Dating Wallet dan setoran |
+| Profile | Account, Partner, Targets, Appearance (tema), Notifications, Sign out |
+
 # Cara kerja chat dan AI
 
 1. Kalimat sederhana dibaca di HP dengan aturan biasa, tanpa AI.
@@ -73,8 +88,9 @@ Tanpa bagian ini, pengingat jadwal tetap dijadwalkan di HP, dan peringatan budge
 
 | Gejala | Periksa |
 |---|---|
-| "Database is not set up" | File 0003 sampai 0005 sudah dijalankan? |
+| "Database is not set up" | File 0003 sampai 0007 sudah dijalankan? |
 | Target tidak bisa disimpan | File 0005 sudah dijalankan? |
+| Kode pasangan ditolak untuk pengguna solo | File 0006 sudah dijalankan? |
 | Chat bilang AI belum disiapkan | Fungsi `ai` sudah ter-deploy dan `GEMINI_API_KEY` sudah diisi |
 | "The AI had a problem" | Edge Functions > ai > Logs (biasanya key atau nama model) |
 | Kamera atau mikrofon tidak jalan | Izinkan di pengaturan aplikasi pada HP |

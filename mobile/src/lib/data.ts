@@ -1,16 +1,25 @@
+import type Ionicons from '@expo/vector-icons/Ionicons';
+
+export type IconName = keyof typeof Ionicons.glyphMap;
+
 export const CATEGORIES = {
-  food_beverage: { label: 'Food & Beverage', emoji: '🍜' },
-  transportation: { label: 'Transportation', emoji: '🛵' },
-  shopping: { label: 'Shopping', emoji: '🛍️' },
-  entertainment: { label: 'Entertainment', emoji: '🎬' },
-  dating: { label: 'Dating', emoji: '💕' },
-  others: { label: 'Others', emoji: '✨' },
-} as const;
+  food_beverage: { label: 'Food & Beverage', short: 'Food', icon: 'restaurant' },
+  transportation: { label: 'Transportation', short: 'Transport', icon: 'bicycle' },
+  shopping: { label: 'Shopping', short: 'Shopping', icon: 'bag-handle' },
+  entertainment: { label: 'Entertainment', short: 'Fun', icon: 'film' },
+  others: { label: 'Others', short: 'Other', icon: 'ellipsis-horizontal' },
+  dating: { label: 'Dating', short: 'Dating', icon: 'heart' },
+} as const satisfies Record<string, { label: string; short: string; icon: IconName }>;
 
 export const METHODS = {
-  cash: 'Cash', qris: 'QRIS', e_wallet: 'E-Wallet', bank_transfer: 'Bank Transfer',
-  debit_card: 'Debit Card', credit_card: 'Credit Card', other: 'Other',
-} as const;
+  cash: { label: 'Cash', icon: 'cash-outline' },
+  qris: { label: 'QRIS', icon: 'qr-code-outline' },
+  e_wallet: { label: 'E-Wallet', icon: 'phone-portrait-outline' },
+  bank_transfer: { label: 'Bank Transfer', icon: 'swap-horizontal-outline' },
+  debit_card: { label: 'Debit Card', icon: 'card-outline' },
+  credit_card: { label: 'Credit Card', icon: 'card' },
+  other: { label: 'Other', icon: 'ellipsis-horizontal' },
+} as const satisfies Record<string, { label: string; icon: IconName }>;
 
 export type Category = keyof typeof CATEGORIES;
 export type Method = keyof typeof METHODS;
@@ -18,7 +27,7 @@ export type ExpenseType = 'personal' | 'dating';
 
 export type Expense = {
   id: string; created_by: string; paid_by: string; couple_id: string | null; type: ExpenseType;
-  name: string; amount: number; category: Category; method: Method; spent_at: string; note: string | null;
+  name: string; amount: number; category: Category; method: Method; spent_at: string; note: string | null; created_at?: string; activity_id?: string | null;
 };
 
 export type Contribution = { id: string; user_id: string; amount: number; note: string | null; contributed_at: string };

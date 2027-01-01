@@ -1,53 +1,79 @@
-import React, { useState } from 'react';
-import { KeyboardAvoidingView, ScrollView, Text, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import React, { useRef, useState } from 'react';
+import { KeyboardAvoidingView, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Button, Card, Chips, ErrorText, Field, s } from '../components/ui';
+import { CoupleArt } from '../components/art';
+import { Button, Card, ErrorText, IconButton, IconCircle, TextField, s, type InputRef } from '../components/ui';
+import { friendlyError, type IconName } from '../lib/data';
 import { supabase } from '../lib/supabase';
-import { friendlyError } from '../lib/data';
-import { C } from '../theme';
-import { CoupleArt, FadeIn } from '../components/art';
+import { C, type ThemeName } from '../theme';
+import { ThemePicker } from './Appearance';
 
-const SLIDES = [
-  ['💑', 'Plan dates together', 'One virtual budget wallet for the two of you.'],
-  ['🧾', 'Track without the hassle', 'Personal spending stays private; date spending is shared.'],
-  ['📊', 'See where the money goes', 'Monthly summaries that are easy to read.'],
+const SLIDES: [IconName | null, string, string][] = [
+  [null, 'Plan dates together', 'One virtual budget wallet for the two of you.'],
+  ['receipt-outline', 'Track without the hassle', 'Personal spending stays private; date spending is shared.'],
+  ['pie-chart-outline', 'See where the money goes', 'Monthly summaries that are easy to read.'],
 ];
 
 export function Onboarding({ onDone }: { onDone: () => void }) {
-  const [i, setI] = useState(0);
-  const [emoji, title, body] = SLIDES[i];
+  const [page, setPage] = useState(0);
+  const { width } = useWindowDimensions();
+  const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const last = page === SLIDES.length - 1;
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: C.bg, padding: 24, justifyContent: 'center', gap: 20 }}>
-      <FadeIn key={i}>{i === 0 ? <CoupleArt size={260} /> : <Text style={{ fontSize: 96, textAlign: 'center' }}>{emoji}</Text>}</FadeIn>
-      <Text style={[s.h1, { textAlign: 'center' }]}>{title}</Text>
-      <Text style={[s.muted, { textAlign: 'center' }]}>{body}</Text>
-      <Button title={i === SLIDES.length - 1 ? 'Get started' : 'Next'} onPress={() => (i === SLIDES.length - 1 ? onDone() : setI(i + 1))} />
+    <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
+      <View style={{ alignItems: 'flex-end', paddingHorizontal: 8, minHeight: 48 }}>
+        {!last && <Button kind="text" title="Skip" onPress={onDone} />}
+      </View>
+      <ScrollView ref={scroll} horizontal pagingEnabled showsHorizontalScrollIndicator={false} scrollEventThrottle={16}
+        onScroll={(e) => setPage(Math.round(e.nativeEvent.contentOffset.x / width))}>
+        {SLIDES.map(([icon, title, body]) => (
+          <View key={title} style={{ width, padding: 24, justifyContent: 'center', alignItems: 'center', gap: 16 }}>
+            {icon ? <IconCircle icon={icon} color={C.primary} size={160} /> : <CoupleArt size={260} />}
+            <Text style={[s.h1, { textAlign: 'center' }]}>{title}</Text>
+            <Text style={[s.body, { color: C.muted, textAlign: 'center' }]}>{body}</Text>
+          </View>
+        ))}
+      </ScrollView>
+      <View style={{ padding: 16, gap: 16 }}>
+        <View accessibilityLabel={`Page ${page + 1} of ${SLIDES.length}`} style={{ flexDirection: 'row', justifyContent: 'center', gap: 8 }}>
+          {SLIDES.map((_, i) => <View key={i} style={{ width: i === page ? 20 : 8, height: 8, borderRadius: 4, backgroundColor: i === page ? C.primary : C.border }} />)}
+        </View>
+        <Button title={last ? 'Get started' : 'Next'} onPress={() => (last ? onDone() : scroll.current?.scrollTo({ x: (page + 1) * width, animated: true }))} />
+      </View>
     </SafeAreaView>
   );
 }
 
+type Errors = { name?: string; email?: string; password?: string; form?: string };
+
 export function AuthScreen() {
   const [register, setRegister] = useState(false);
   const [name, setName] = useState('');
-  const [gender, setGender] = useState<'female' | 'male' | ''>('');
+  const [theme, setTheme] = useState<ThemeName>('pink');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const [errors, setErrors] = useState<Errors>({});
   const [info, setInfo] = useState('');
+  const emailRef = useRef<InputRef>(null);
+  const passwordRef = useRef<InputRef>(null);
 
   async function submit() {
-    setError(''); setInfo('');
-    if (register && !name.trim()) return setError('Enter a nickname first.');
-    if (register && !gender) return setError('Choose female or male to set your starting theme.');
-    if (!email.includes('@')) return setError('That email is not valid.');
-    if (password.length < 8) return setError('Password must be at least 8 characters.');
+    setInfo('');
+    const found: Errors = {};
+    if (register && !name.trim()) found.name = 'Enter a nickname.';
+    if (!email.includes('@')) found.email = 'That email is not valid.';
+    if (password.length < 8) found.password = 'Password must be at least 8 characters.';
+    setErrors(found);
+    if (Object.keys(found).length) return;
     setBusy(true);
     const res = register
-      ? await supabase.auth.signUp({ email: email.trim(), password, options: { data: { display_name: name.trim(), gender } } })
+      ? await supabase.auth.signUp({ email: email.trim(), password, options: { data: { display_name: name.trim(), theme } } })
       : await supabase.auth.signInWithPassword({ email: email.trim(), password });
     setBusy(false);
-    if (res.error) setError(friendlyError(res.error));
+    if (res.error) setErrors({ form: friendlyError(res.error) });
     else if (register && !res.data.session) { setRegister(false); setInfo('Check your email to confirm, then sign in.'); }
   }
 
@@ -56,18 +82,27 @@ export function AuthScreen() {
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={[s.screen, { flexGrow: 1, justifyContent: 'center' }]} keyboardShouldPersistTaps="handled">
           <View style={{ alignItems: 'center', gap: 4 }}>
-            <CoupleArt size={180} />
+            <CoupleArt size={160} />
             <Text style={s.h1}>{register ? 'Create account' : 'Welcome'}</Text>
           </View>
-          <Card>
-            {register && <Field label="Nickname" value={name} onChangeText={setName} maxLength={60} />}
-            {register && <Chips value={gender} onChange={setGender} options={[{ value: 'female', label: 'Female' }, { value: 'male', label: 'Male' }]} />}
-            <Field label="Email" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" />
-            <Field label="Password" value={password} onChangeText={setPassword} secureTextEntry />
-            <ErrorText>{error}</ErrorText>
-            {!!info && <Text style={{ color: C.lavender }}>{info}</Text>}
+          <Card style={{ gap: 12 }}>
+            {register && <TextField label="Nickname" value={name} onChangeText={setName} maxLength={60} error={errors.name}
+              autoComplete="given-name" returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => emailRef.current?.focus()} />}
+            <TextField ref={emailRef} label="Email" value={email} onChangeText={setEmail} autoCapitalize="none" autoCorrect={false} keyboardType="email-address"
+              autoComplete="email" error={errors.email} returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => passwordRef.current?.focus()} />
+            <TextField ref={passwordRef} label="Password" value={password} onChangeText={setPassword} secureTextEntry={!visible} autoCapitalize="none"
+              autoComplete={register ? 'new-password' : 'current-password'} error={errors.password} returnKeyType="go" onSubmitEditing={submit}
+              right={<IconButton icon={visible ? 'eye-off-outline' : 'eye-outline'} label={visible ? 'Hide password' : 'Show password'} onPress={() => setVisible(!visible)} />} />
+            {register && (
+              <View style={{ gap: 8 }}>
+                <Text style={s.label}>Theme color (optional)</Text>
+                <ThemePicker value={theme} onChange={setTheme} />
+              </View>
+            )}
+            <ErrorText>{errors.form}</ErrorText>
+            {!!info && <Text style={{ color: C.accentText }}><Ionicons name="mail-outline" size={14} /> {info}</Text>}
             <Button title={register ? 'Sign up' : 'Sign in'} onPress={submit} busy={busy} />
-            <Button kind="ghost" title={register ? 'I already have an account' : 'Create a new account'} onPress={() => { setRegister(!register); setError(''); }} />
+            <Button kind="text" title={register ? 'I already have an account' : 'Create a new account'} onPress={() => { setRegister(!register); setErrors({}); }} />
           </Card>
         </ScrollView>
       </KeyboardAvoidingView>
