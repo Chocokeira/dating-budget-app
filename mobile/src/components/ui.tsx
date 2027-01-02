@@ -5,8 +5,7 @@ import {
   type AccessibilityRole, type PressableProps, type StyleProp, type TextInputProps, type ViewStyle,
 } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
-import { CATEGORIES, METHODS, timeLabel, type Expense, type IconName } from '../lib/data';
-import { dayTitle } from '../lib/dates';
+import { CATEGORIES, METHODS, timeLabel, type Expense, type IconName, type Member } from '../lib/data';
 import { formatRupiah } from '../lib/money';
 import { C, CATEGORY_COLORS, THEMES, tint, type ThemeName } from '../theme';
 import { dur, reduceMotion } from './motion';
@@ -63,12 +62,39 @@ export function SectionTitle({ icon, title, color, right }: { icon: IconName; ti
   );
 }
 
-/** Warna tetap per orang; urutan user_id membuat kedua HP menampilkan warna yang sama. */
-export function personColor(members: { user_id: string }[], id: string) {
-  const index = members.map((m) => m.user_id).sort().indexOf(id);
-  if (index === 0) return { color: C.personA, soft: C.personASoft };
-  if (index === 1) return { color: C.personB, soft: C.personBSoft };
-  return { color: C.muted, soft: C.surface };
+/** Cowok biru, cewek pink, sama di semua tema dan di kedua HP. */
+export function personColor(members: Member[], id: string) {
+  const pink = { color: C.personA, soft: C.personASoft };
+  const blue = { color: C.personB, soft: C.personBSoft };
+  const me = members.find((m) => m.user_id === id);
+  if (!me) return { color: C.muted, soft: C.surface };
+  const other = members.find((m) => m.user_id !== id);
+  const second = !!other && other.user_id < id;
+  // Keduanya memilih gender yang sama: orang kedua diberi ungu agar tetap bisa dibedakan.
+  if (me.gender && me.gender === other?.gender && second) return { color: C.accentText, soft: C.accentSoft };
+  if (me.gender) return me.gender === 'female' ? pink : blue;
+  if (other?.gender) return other.gender === 'female' ? blue : pink;
+  return second ? blue : pink;
+}
+
+/** Dua tombol sama besar untuk memilih orang, dengan warnanya masing-masing. */
+export function PersonPicker({ members, value, onChange }: { members: Member[]; value: string; onChange: (id: string) => void }) {
+  return (
+    <View style={{ flexDirection: 'row', gap: 8, flex: 1 }}>
+      {members.map((m) => {
+        const person = personColor(members, m.user_id);
+        const active = m.user_id === value;
+        return (
+          <PressableScale key={m.user_id} onPress={() => onChange(m.user_id)} accessibilityRole="radio" accessibilityState={{ checked: active }} accessibilityLabel={m.name}
+            style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 44, borderRadius: 14, paddingHorizontal: 8,
+              borderWidth: 2, borderColor: active ? person.color : C.border, backgroundColor: active ? person.soft : C.card }}>
+            <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: person.color }} />
+            <Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={{ color: C.text, fontWeight: active ? '800' : '600', fontSize: 13, flexShrink: 1 }}>{m.name}</Text>
+          </PressableScale>
+        );
+      })}
+    </View>
+  );
 }
 
 export type ButtonKind = 'primary' | 'secondary' | 'text' | 'danger';
@@ -162,7 +188,8 @@ export function Avatar({ name, size = 40, colors }: { name: string; size?: numbe
   );
 }
 
-export function ListRow({ icon, iconColor, left, title, subtitle, value, valueColor, onPress, onLongPress, right }: {
+export function ListRow({ icon, iconColor, left, title, subtitle, value, valueColor, onPress, onLongPress, right, badge }: {
+  badge?: string;
   icon?: IconName; iconColor?: string; left?: React.ReactNode; title: string; subtitle?: string;
   value?: string; valueColor?: string; onPress?: () => void; onLongPress?: () => void; right?: React.ReactNode;
 }) {
@@ -171,7 +198,12 @@ export function ListRow({ icon, iconColor, left, title, subtitle, value, valueCo
       {left ?? (icon && <IconCircle icon={icon} color={iconColor ?? C.accent} />)}
       <View style={{ flex: 1 }}>
         <Text numberOfLines={1} style={{ color: C.text, fontSize: 15, fontWeight: '600' }}>{title}</Text>
-        {!!subtitle && <Text numberOfLines={3} style={s.muted}>{subtitle}</Text>}
+        {badge ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Text maxFontSizeMultiplier={1.1} style={s.badge}>{badge}</Text>
+            <Text numberOfLines={1} style={[s.muted, { flexShrink: 1 }]}>{subtitle}</Text>
+          </View>
+        ) : !!subtitle && <Text numberOfLines={3} style={s.muted}>{subtitle}</Text>}
       </View>
       {!!value && <Text style={[s.number, { color: valueColor ?? C.text, fontWeight: '700', fontSize: 15 }]}>{value}</Text>}
       {right}
@@ -193,7 +225,8 @@ export function ExpenseRow({ item, onPress, onLongPress }: { item: Expense; onPr
   return (
     <FadeIn enabled={isNew}>
       <ListRow icon={category.icon} iconColor={CATEGORY_COLORS[item.category]} title={item.name}
-        subtitle={`${dayTitle(date)} ${timeLabel(date)} · ${item.type === 'dating' ? 'Dating' : 'Personal'} · ${METHODS[item.method]?.label ?? 'Other'}`}
+        badge={item.type === 'dating' ? 'Dating' : undefined}
+        subtitle={`${timeLabel(date)} · ${METHODS[item.method]?.label ?? 'Other'}`}
         value={formatRupiah(item.amount)} onPress={onPress} onLongPress={onLongPress} />
     </FadeIn>
   );
@@ -265,11 +298,11 @@ export function Switcher({ title, onPrevious, onNext, color }: { title: string; 
   );
 }
 
+// Punya baris sendiri di bawah daftar, jadi tidak pernah menutupi isi.
 export function Fab({ label, onPress }: { label: string; onPress: () => void }) {
   return (
     <PressableScale onPress={onPress} accessibilityLabel={label} style={s.fab}>
-      <Ionicons name="add" size={22} color={C.onPrimary} />
-      <Text maxFontSizeMultiplier={1.2} style={{ color: C.onPrimary, fontWeight: '700', fontSize: 15 }}>{label}</Text>
+      <Ionicons name="add" size={30} color={C.onPrimary} />
     </PressableScale>
   );
 }
@@ -290,7 +323,8 @@ const makeStyles = () => StyleSheet.create({
   segmentItem: { flex: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, minHeight: 56 },
   track: { height: 8, borderRadius: 4, backgroundColor: C.surface, overflow: 'hidden' },
-  fab: { position: 'absolute', right: 16, bottom: 16, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.primary, borderRadius: 28, paddingHorizontal: 20, minHeight: 56, shadowColor: C.shadow, shadowOpacity: 0.25, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 6 },
+  fab: { alignSelf: 'flex-end', marginRight: 16, marginVertical: 6, width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', backgroundColor: C.primary, shadowColor: C.shadow, shadowOpacity: 0.25, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 6 },
+  badge: { color: C.text, backgroundColor: C.primarySoft, borderRadius: 6, paddingHorizontal: 6, overflow: 'hidden', fontSize: 11, fontWeight: '700' },
   hero: { fontSize: 36, fontWeight: '800', color: C.text, fontVariant: ['tabular-nums'] },
   h1: { fontSize: 20, fontWeight: '700', color: C.text },
   h2: { fontSize: 16, fontWeight: '700', color: C.text },

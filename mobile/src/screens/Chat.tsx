@@ -19,7 +19,7 @@ import { supabase } from '../lib/supabase';
 import { useApp } from '../session';
 import { C, CATEGORY_COLORS } from '../theme';
 
-type Saved = { id: string; name: string; amount: number; category: Category; type: string; undone?: boolean };
+type Saved = { id: string; name: string; amount: number; category: Category; type: string; paidBy?: string; undone?: boolean };
 type Message = { id: string; mine: boolean; text: string; at?: number; saved?: Saved };
 
 // AAC agar didukung model AI (preset bawaan "low quality" menghasilkan AMR).
@@ -33,7 +33,9 @@ const SUGGESTIONS = ['coffee 25k', 'bensin 50rb', 'today'];
 
 export function ChatScreen() {
   const nav = useNavigation<any>();
-  const { userId, coupleId, bump } = useApp();
+  const { userId, coupleId, members, bump } = useApp();
+  const me = members.find((m) => m.user_id === userId);
+  const partner = members.find((m) => m.user_id !== userId);
   const toast = useToast();
   const headerHeight = useHeaderHeight();
   const recorder = useAudioRecorder(RECORDING);
@@ -66,6 +68,7 @@ export function ChatScreen() {
     return {
       now: () => new Date(),
       coupled: !!coupleId,
+      partner: partner ? { me: me?.name ?? 'You', name: partner.name } : undefined,
       pending,
       async hasRecent(name, amount) {
         const { data, error } = await supabase.from('expenses').select('name').eq('created_by', userId).eq('amount', amount)
@@ -75,13 +78,15 @@ export function ChatScreen() {
       },
       async save(d, requestId) {
         const dating = d.type === 'dating';
+        const paidBy = dating && d.paidBy === 'partner' && partner ? partner.user_id : userId;
         const { data, error } = await supabase.from('expenses').insert({
           type: d.type, couple_id: dating ? coupleId : null, name: d.name, amount: d.amount, category: d.category,
+          paid_by: paidBy, ...(d.method ? { method: d.method } : {}),
           spent_at: d.date ?? new Date(Date.now() - (d.daysAgo ?? 0) * 86400000).toISOString(), client_request_id: requestId,
         }).select('id');
         if (error && error.code !== '23505') throw error;
         const id = data?.[0]?.id;
-        if (id) lastSaved.current = { id, name: d.name, amount: d.amount, category: d.category as Category, type: d.type };
+        if (id) lastSaved.current = { id, name: d.name, amount: d.amount, category: d.category as Category, type: d.type, paidBy: dating && partner ? members.find((m) => m.user_id === paidBy)?.name : undefined };
       },
       async spent(range) {
         const from = range === 'month' ? monthRange(0).start : new Date(new Date().setHours(0, 0, 0, 0));
@@ -123,10 +128,10 @@ export function ChatScreen() {
     return ok;
   }
 
-  async function sendText(body = text.trim()) {
+  async function sendText(body = text.trim(), shown = body) {
     if (!body || working.current) return;
     if (body === text.trim()) setText('');
-    await send({ kind: 'text', text: body }, body);
+    await send({ kind: 'text', text: body }, shown);
   }
 
   async function photo(source: 'camera' | 'gallery') {
@@ -192,7 +197,8 @@ export function ChatScreen() {
     } catch (e) { toast(friendlyError(e as Error)); }
   }
 
-  const quick = stage === 'confirm' ? [['Yes', 'yes'], ['No', 'no']]
+  const quick = stage === 'payer' ? [[me?.name ?? 'Me', 'me'], [partner?.name ?? 'Partner', 'partner'], ['Cancel', 'cancel']]
+    : stage === 'confirm' ? [['Yes', 'yes'], ['No', 'no']]
     : stage === 'amount' ? [['10k', '10k'], ['25k', '25k'], ['50k', '50k'], ['Cancel', 'cancel']]
     : SUGGESTIONS.map((v) => [v, v]);
 
@@ -218,7 +224,7 @@ export function ChatScreen() {
                   <IconCircle icon={CATEGORIES[item.saved.category]?.icon ?? 'ellipsis-horizontal'} color={CATEGORY_COLORS[item.saved.category] ?? C.accent} />
                   <View style={{ flex: 1 }}>
                     <Text numberOfLines={1} style={[s.body, { fontWeight: '700' }]}>{item.saved.name}</Text>
-                    <Text style={s.muted}>{item.saved.undone ? 'Removed' : `Saved · ${item.saved.type === 'dating' ? 'Dating' : 'Personal'}`}</Text>
+                    <Text style={s.muted}>{item.saved.undone ? 'Removed' : `Saved · ${item.saved.type === 'dating' ? 'Dating' : 'Personal'}${item.saved.paidBy ? ` · ${item.saved.paidBy} paid` : ''}`}</Text>
                   </View>
                   <Text style={[s.h2, s.number]}>{formatRupiah(item.saved.amount)}</Text>
                 </View>
@@ -244,7 +250,7 @@ export function ChatScreen() {
       <View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8, paddingHorizontal: 16, paddingVertical: 4 }}>
           {quick.map(([label, value]) => (
-            <PressableScale key={label} disabled={busy} onPress={() => sendText(value)}
+            <PressableScale key={label} disabled={busy} onPress={() => sendText(value, stage === 'payer' ? label : value)}
               style={{ minHeight: 48, paddingHorizontal: 16, borderRadius: 14, borderWidth: 1, borderColor: C.border, backgroundColor: C.card, justifyContent: 'center' }}>
               <Text style={[s.body, { color: C.accentText, fontWeight: '600' }]}>{label}</Text>
             </PressableScale>

@@ -17,10 +17,11 @@ import { C } from '../theme';
 
 export function WalletScreen() {
   const nav = useNavigation<any>();
-  const { userId, coupleId, members, refresh, bump } = useApp();
+  const { userId, coupleId, members, goals, refresh, bump } = useApp();
   const toast = useToast();
   const [sheet, setSheet] = useState<'topup' | 'target' | null>(null);
   const [removing, setRemoving] = useState<Contribution | null>(null);
+  const [allTopUps, setAllTopUps] = useState(false);
   const [requestId, setRequestId] = useState(() => Crypto.randomUUID());
 
   const q = useQuery(`wallet:${coupleId}`, async () => {
@@ -50,7 +51,8 @@ export function WalletScreen() {
   const myTopUps = history.filter((c) => c.user_id === userId && new Date(c.contributed_at) >= month.start && new Date(c.contributed_at) < month.end)
     .reduce((a, c) => a + c.amount, 0);
   const nameOf = (id: string) => members.find((m) => m.user_id === id)?.name ?? 'Partner';
-  const months = [...new Set(history.map((c) => monthLabel(new Date(c.contributed_at))))];
+  const visible = allTopUps ? history : history.slice(0, 3);
+  const months = [...new Set(visible.map((c) => monthLabel(new Date(c.contributed_at))))];
   const myTarget = members.find((m) => m.user_id === userId)?.monthly_target ?? 0;
 
   async function topUp(amount: number) {
@@ -93,7 +95,17 @@ export function WalletScreen() {
           )}
           <Card style={{ gap: 12 }}>
             <SectionTitle icon="cash-outline" title="Who paid this month" />
-            <Text style={[s.muted, s.number]}>Dating spending {formatRupiah(spentTotal)}</Text>
+            {goals.datingLimit > 0 ? (
+              <View style={{ gap: 4 }}>
+                <Text style={s.body}>Dating monthly limit</Text>
+                <ProgressBar actual={spentTotal} planned={goals.datingLimit} />
+              </View>
+            ) : (
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <Text style={[s.muted, s.number, { flex: 1 }]}>Dating spending {formatRupiah(spentTotal)}</Text>
+                <Button kind="text" title="Set limit" onPress={() => nav.navigate('Goals')} />
+              </View>
+            )}
             {members.map((m) => {
               const paid = dating.filter((e) => e.paid_by === m.user_id).reduce((a, e) => a + e.amount, 0);
               const person = personColor(members, m.user_id);
@@ -110,7 +122,7 @@ export function WalletScreen() {
                 </View>
               );
             })}
-            {dating.slice(0, 5).map((e) => {
+            {dating.slice(0, 3).map((e) => {
               const person = personColor(members, e.paid_by);
               return (
                 <View key={e.id} style={{ borderLeftWidth: 4, borderLeftColor: person.color, paddingLeft: 8 }}>
@@ -120,12 +132,16 @@ export function WalletScreen() {
               );
             })}
             {!dating.length && <Text style={s.muted}>No dating expenses this month.</Text>}
+            {dating.length > 3 && <Button kind="text" title={`See all (${dating.length})`} onPress={() => {
+              const m = monthRange(0);
+              nav.navigate('Transactions', { from: m.start.toISOString(), to: m.end.toISOString(), label: monthLabel(m.start), type: 'dating' });
+            }} />}
           </Card>
           {!history.length && <EmptyState icon="cash-outline" text="No contributions yet." />}
           {months.map((month) => (
             <Card key={month}>
               <SectionTitle icon="wallet-outline" title={`Top-ups · ${month}`} />
-              {history.filter((c) => monthLabel(new Date(c.contributed_at)) === month).map((c) => {
+              {visible.filter((c) => monthLabel(new Date(c.contributed_at)) === month).map((c) => {
                 const person = personColor(members, c.user_id);
                 const mine = c.user_id === userId;
                 return (
@@ -139,6 +155,7 @@ export function WalletScreen() {
               })}
             </Card>
           ))}
+          {history.length > 3 && <Button kind="secondary" title={allTopUps ? 'Show less' : `See all top-ups (${history.length})`} onPress={() => setAllTopUps(!allTopUps)} />}
         </>
       )}
       <AmountSheet visible={sheet === 'topup'} onClose={() => setSheet(null)} title="Add funds" initial={0} onSave={topUp} />

@@ -25,7 +25,7 @@ export function ProfileScreen() {
         <Text style={[s.muted, s.onHero]}>{session?.user.email}</Text>
       </Hero>
       <Card style={{ gap: 0 }}>
-        <ListRow icon="person-outline" title="Account" subtitle="Change your nickname" right={chevron} onPress={() => nav.navigate('Account')} />
+        <ListRow icon="person-outline" title="Account" subtitle="Name, gender, email, password" right={chevron} onPress={() => nav.navigate('Account')} />
         <ListRow icon="people-outline" title="Partner" subtitle={partner ? `Connected with ${partner.name}` : coupleId ? 'Waiting for your partner' : 'Not connected'} right={chevron} onPress={() => nav.navigate('Partner')} />
         <ListRow icon="flag-outline" title="Targets" subtitle="Limits and savings goal" right={chevron} onPress={() => nav.navigate('Goals')} />
         <ListRow icon="color-palette-outline" title="Appearance" subtitle={THEME_LABELS[themeFor(session?.user.user_metadata)]} right={chevron} onPress={() => nav.navigate('Appearance')} />

@@ -15,6 +15,36 @@ subtitle: "Dating Budget & Expense Tracker for Couples"
 
 Aturan penting: jangan pernah mengirim atau menyimpan secret key, token, atau password di kode maupun di chat. Isikan hanya di halaman secret Supabase atau GitHub.
 
+# Update versi 2.3 (kerjakan ini dulu)
+
+Urutannya: jalankan SQL, tambah alamat link, baru pasang APK baru **di kedua HP**.
+
+## A. Jalankan SQL (sekali saja)
+
+1. Buka supabase.com, masuk, lalu klik proyek kalian.
+2. Di menu kiri klik **SQL Editor**, lalu **New query** (tombol +).
+3. Di tab lain buka github.com/Chocokeira/dating-budget-app, klik folder `supabase`, lalu `migrations`, lalu `0009_gender_places.sql`.
+4. Klik ikon **Copy raw file** (dua kotak bertumpuk, di kanan atas isi file).
+5. Kembali ke SQL Editor, tempel, lalu klik **Run**. Kalau muncul peringatan operasi berbahaya, klik **Run this query**.
+6. Hasil yang benar: `jumlah_tempat` = 41 dan `jumlah_kategori` = 3. Kalau hasilnya 0 karena kalian belum terhubung sebagai pasangan, hubungkan dulu lewat **Partner**, lalu buka tab **Places**; daftar awal masuk otomatis.
+
+Kalau muncul galat `relation "couple_former" does not exist`, jalankan dulu `0008_disconnect_partner.sql` dengan cara yang sama, lalu ulangi 0009. Kalau muncul `column "gender" of relation "profiles" already exists`, berarti 0009 sudah pernah dijalankan dan tidak perlu diulang.
+
+## B. Tambah alamat link dari email
+
+1. Di Supabase klik **Authentication**, lalu **URL Configuration**.
+2. Pada **Redirect URLs** klik **Add URL**, isi `datingbudget://email`, lalu simpan.
+3. Lakukan lagi untuk `datingbudget://reset` kalau belum ada di daftar.
+
+## C. Pasang APK baru
+
+1. Di GitHub klik **Actions**, **Build APK Android**, lalu run hijau paling atas.
+2. Di bagian bawah unduh **dating-budget-apk**, ekstrak, lalu pasang `app-release.apk` di kedua HP (pilih **Update**, tidak perlu hapus aplikasi lama).
+
+## D. Ganti email
+
+Link konfirmasi dikirim lewat email, jadi butuh SMTP (lihat bagian **Lupa password**). Supabase biasanya mengirim link ke email lama **dan** email baru; klik keduanya **di HP yang sama**.
+
 # 1. Database
 
 1. Buka proyek di supabase.com, lalu **SQL Editor**.
@@ -25,6 +55,7 @@ Aturan penting: jangan pernah mengirim atau menyimpan secret key, token, atau pa
     - `0006_join_from_solo.sql` (wajib agar pengguna yang sudah memakai mode solo bisa bergabung dengan pasangan)
     - `0007_wallet_notif_only_if_used.sql` (notifikasi saldo menipis hanya muncul jika wallet dipakai)
     - `0008_disconnect_partner.sql` (putus dan sambung pasangan)
+    - `0009_gender_places.sql` (gender dan halaman Places; lihat bagian Update versi 2.3)
 3. Jika muncul galat tentang `pg_cron`, aktifkan dulu di **Database > Extensions**, lalu jalankan ulang file tersebut.
 
 # 2. APK
@@ -78,19 +109,20 @@ Tanpa bagian ini, pengingat jadwal tetap dijadwalkan di HP, dan peringatan budge
 
 # Putus dan sambung pasangan
 
-- **Profile > Partner > Disconnect**. Yang keluar tidak lagi melihat pengeluaran bersama, rencana, dan wallet. Yang tinggal tetap menyimpannya dan mendapat Couple Code baru.
+- **Home > ikon inisial/foto > Partner > Disconnect**. Yang keluar tidak lagi melihat pengeluaran bersama, rencana, dan wallet. Yang tinggal tetap menyimpannya dan mendapat Couple Code baru.
 - Untuk menyambung lagi, masukkan Couple Code baru tersebut. Riwayat bersama muncul kembali.
-- Pasangan baru selalu mulai dari data bersama yang kosong.
+- Pasangan baru selalu mulai dari data bersama yang kosong, termasuk daftar **Places**. Daftar tempat tetap pada yang tinggal.
 
 # Peta menu
 
 | Menu | Isi |
 |---|---|
-| Home | Kalender pengeluaran, target, rencana date, tombol **Add expense**, notifikasi (ikon lonceng) |
-| Reports | Ringkasan per hari, minggu, bulan, tahun; grafik; ekspor PDF |
+| Home | Kalender, transaksi tanggal yang dipilih, target, tombol **+**, notifikasi (lonceng), Profile (ikon inisial di pojok kiri atas) |
+| Places | Daftar tempat makan, rating 1 sampai 10, kategori |
 | Chat | Catat pengeluaran lewat teks, struk, atau suara |
-| Wallet | Saldo virtual Dating Wallet dan setoran |
-| Profile | Account, Partner, Targets, Appearance (tema), Notifications, Sign out |
+| Wallet | Saldo virtual Dating Wallet, setoran, Who paid |
+| Reports | Ringkasan, grafik, ekspor PDF |
+| Profile | Account (nama, gender, email, password), Partner, Targets, Appearance, Notifications, Sign out |
 
 # Cara kerja chat dan AI
 
@@ -105,7 +137,8 @@ Tanpa bagian ini, pengingat jadwal tetap dijadwalkan di HP, dan peringatan budge
 
 | Gejala | Periksa |
 |---|---|
-| "Database is not set up" | File 0003 sampai 0008 sudah dijalankan? |
+| "Database is not set up" | File 0003 sampai 0009 sudah dijalankan? |
+| Places minta menjalankan 0009, atau gender tidak ditanyakan | File 0009 sudah dijalankan? |
 | Target tidak bisa disimpan | File 0005 sudah dijalankan? |
 | Kode pasangan ditolak untuk pengguna solo | File 0006 sudah dijalankan? |
 | Chat bilang AI belum disiapkan | Fungsi `ai` sudah ter-deploy dan `GEMINI_API_KEY` sudah diisi |

@@ -12,7 +12,7 @@ import { CategoryGrid, PICKABLE } from '../components/category';
 import { haptic } from '../components/motion';
 import { BottomSheet, ConfirmSheet, OptionSheet } from '../components/sheet';
 import { useToast } from '../components/snackbar';
-import { Button, ErrorText, IconButton, PressableScale, SegmentedControl, TextField, s, type InputRef } from '../components/ui';
+import { Button, ErrorText, IconButton, PersonPicker, PressableScale, SegmentedControl, TextField, s, type InputRef } from '../components/ui';
 import { categoryFor } from '../lib/bot/parser';
 import { METHODS, friendlyError, timeLabel, type Category, type Expense, type ExpenseType, type IconName, type Method } from '../lib/data';
 import { dayTitle } from '../lib/dates';
@@ -45,7 +45,7 @@ export function ExpenseFormScreen() {
     const category: Category = old?.category ?? (preset ? categoryFor(preset.name) as Category : 'food_beverage');
     return {
       name: old?.name ?? preset?.name ?? '', amount: old?.amount ?? 0, date: date.getTime(), category,
-      type: (old?.type ?? (preset ? 'dating' : 'personal')) as ExpenseType,
+      type: (old?.type ?? (preset || members.length >= 2 ? 'dating' : 'personal')) as ExpenseType,
       method: (old?.method ?? 'cash') as Method, paidBy: old?.paid_by ?? userId, note: old?.note ?? '',
     };
   });
@@ -139,7 +139,7 @@ export function ExpenseFormScreen() {
     <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={headerHeight} style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 8, gap: 8 }} keyboardShouldPersistTaps="handled">
         <SegmentedControl value={form.type} onChange={pickType} disabled={!canChangeType}
-          options={[{ value: 'personal', label: 'Personal' }, { value: 'dating', label: 'Dating' }]} />
+          options={[{ value: 'dating', label: 'Dating' }, { value: 'personal', label: 'Personal' }]} />
         <AmountDisplay value={form.amount} />
         <TextField ref={nameRef} value={form.name} onChangeText={(name) => patch({ name })} maxLength={120} placeholder="What was it for?"
           onClear={() => patch({ name: '' })} onFocus={() => setTyping(true)} onBlur={() => setTyping(false)} returnKeyType="done" />
@@ -147,7 +147,7 @@ export function ExpenseFormScreen() {
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <Text style={s.label}>Paid by</Text>
             <View style={{ flex: 1 }}>
-              <SegmentedControl value={form.paidBy} onChange={(paidBy) => patch({ paidBy })} options={members.map((m) => ({ value: m.user_id, label: m.name }))} />
+              <PersonPicker members={members} value={form.paidBy} onChange={(paidBy) => patch({ paidBy })} />
             </View>
           </View>
         )}

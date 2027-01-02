@@ -99,15 +99,17 @@ export function PlanFormScreen() {
         <Card>
           <SectionTitle icon="sparkles-outline" title="Activities" />
           <Text style={s.muted}>Tap to add, then set the budget.</Text>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {PRESETS.map(([name, icon]) => (
-              <PressableScale key={name} accessibilityLabel={`Add ${name}`} onPress={() => open({ id: Crypto.randomUUID(), name, amount: 0 })}
-                style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40, paddingHorizontal: 12, borderRadius: 20, backgroundColor: C.accentSoft }}>
-                <Ionicons name={icon} size={16} color={C.accentText} />
-                <Text maxFontSizeMultiplier={1.3} style={{ color: C.accentText, fontWeight: '600', fontSize: 13 }}>{name}</Text>
-              </PressableScale>
-            ))}
-          </View>
+          {[0, 3, 6].map((from) => (
+            <View key={from} style={{ flexDirection: 'row', gap: 8 }}>
+              {PRESETS.slice(from, from + 3).map(([name, icon]) => (
+                <PressableScale key={name} accessibilityLabel={`Add ${name}`} onPress={() => open({ id: Crypto.randomUUID(), name, amount: 0 })}
+                  style={{ flex: 1, height: 72, alignItems: 'center', justifyContent: 'center', gap: 4, borderRadius: 16, backgroundColor: C.accentSoft }}>
+                  <Ionicons name={icon} size={22} color={C.accentText} />
+                  <Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={{ color: C.accentText, fontWeight: '600', fontSize: 13 }}>{name}</Text>
+                </PressableScale>
+              ))}
+            </View>
+          ))}
           {form.rows.map((r) => (
             <ListRow key={r.id} title={r.name} value={formatRupiah(r.amount)} onPress={() => open(r)}
               right={<IconButton icon="trash-outline" size={18} label={`Remove ${r.name}`} onPress={() => patch({ rows: form.rows.filter((x) => x.id !== r.id) })} />} />

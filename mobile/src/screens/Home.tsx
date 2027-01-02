@@ -4,7 +4,7 @@ import { useNavigation } from '@react-navigation/native';
 import React, { useRef, useState } from 'react';
 import { PanResponder, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Button, Card, EmptyState, ErrorState, ExpenseRow, Fab, Hero, IconButton, SectionTitle, PressableScale, ProgressBar, SegmentedControl, Skeleton, Switcher, s } from '../components/ui';
+import { Avatar, Button, Card, EmptyState, ErrorState, ExpenseRow, Fab, Hero, IconButton, SectionTitle, PressableScale, ProgressBar, SegmentedControl, Skeleton, Switcher, personColor, s } from '../components/ui';
 import { dateLabel, monthLabel, monthRange, timeLabel, type Expense, type ExpenseType } from '../lib/data';
 import { sameDay } from '../lib/dates';
 import { fetchExpenses } from '../lib/expenses';
@@ -19,7 +19,8 @@ const sum = (list: Expense[]) => list.reduce((a, e) => a + e.amount, 0);
 
 export function HomeScreen() {
   const nav = useNavigation<any>();
-  const { session, userId, coupleId, goals, error: appError, refresh } = useApp();
+  const { session, userId, coupleId, members, goals, error: appError, refresh } = useApp();
+  const me = members.find((m) => m.user_id === userId);
   const [view, setView] = useState({ offset: 0, day: new Date() });
   const [scope, setScope] = useState<ExpenseType | 'all'>('all');
   const { start, end } = monthRange(view.offset);
@@ -63,11 +64,13 @@ export function HomeScreen() {
 
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={[s.screen, { paddingBottom: 96 }]}
+      <ScrollView contentContainerStyle={s.screen}
         refreshControl={<RefreshControl refreshing={q.refreshing} onRefresh={() => { refresh(); q.pull(); }} colors={[C.primary]} />}>
         <Hero style={{ alignItems: 'center', paddingHorizontal: 4 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', alignSelf: 'stretch' }}>
-            <View style={{ width: 48 }} />
+            <PressableScale onPress={() => nav.navigate('Profile')} accessibilityLabel="Profile" style={s.iconButton}>
+              <Avatar name={me?.name ?? '?'} size={36} colors={coupleId ? personColor(members, userId) : undefined} />
+            </PressableScale>
             <View style={{ flex: 1 }}><Switcher color={C.onPrimary} title={monthLabel(start)} onPrevious={() => move(-1)} onNext={() => move(1)} /></View>
             <View>
               <IconButton icon="notifications-outline" color={C.onPrimary} label={q.data?.unread ? 'Notifications, unread' : 'Notifications'} onPress={() => nav.navigate('Notifications')} />
@@ -78,7 +81,7 @@ export function HomeScreen() {
           <Text numberOfLines={1} adjustsFontSizeToFit style={[s.hero, s.onHero]}>{q.data ? formatRupiah(sum(shown)) : '…'}</Text>
         </Hero>
         <ErrorState message={appError ?? q.error} onRetry={() => { refresh(); q.reload(); }} />
-        {coupleId && <SegmentedControl value={scope} onChange={setScope} options={[{ value: 'all', label: 'All' }, { value: 'personal', label: 'Personal' }, { value: 'dating', label: 'Dating' }]} />}
+        {coupleId && <SegmentedControl value={scope} onChange={setScope} options={[{ value: 'all', label: 'All' }, { value: 'dating', label: 'Dating' }, { value: 'personal', label: 'Personal' }]} />}
 
         <View {...swipe.panHandlers}>
           <Card style={{ paddingHorizontal: 4, paddingVertical: 8, gap: 2 }}>
@@ -112,14 +115,6 @@ export function HomeScreen() {
           </Card>
         </View>
 
-        <Card>
-          <SectionTitle icon="flag-outline" title="Targets" color={C.primary}
-            right={<Button kind="text" title={limits.length || saving ? 'Edit' : 'Set up'} onPress={() => nav.navigate('Goals')} />} />
-          {limits.map((t) => <View key={t.label} style={{ gap: 4 }}><Text style={s.body}>{t.label}</Text><ProgressBar actual={t.actual} planned={t.planned} /></View>)}
-          {saving && <View style={{ gap: 4 }}><Text style={s.body}>Savings goal</Text><ProgressBar actual={q.data?.balance ?? 0} planned={goals.savings} color={C.success} /></View>}
-          {!limits.length && !saving && <Text style={s.muted}>Set a monthly limit to see your progress here.</Text>}
-        </Card>
-
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <View style={{ flex: 1 }}>
             <Text style={s.h2}>{dateLabel(view.day)}</Text>
@@ -143,6 +138,14 @@ export function HomeScreen() {
             <Button kind="text" title="See all transactions" onPress={() => nav.navigate('Transactions')} />
           </Card>
         )}
+        <Card>
+          <SectionTitle icon="flag-outline" title="Targets" color={C.primary}
+            right={<Button kind="text" title={limits.length || saving ? 'Edit' : 'Set up'} onPress={() => nav.navigate('Goals')} />} />
+          {limits.map((t) => <View key={t.label} style={{ gap: 4 }}><Text style={s.body}>{t.label}</Text><ProgressBar actual={t.actual} planned={t.planned} /></View>)}
+          {saving && <View style={{ gap: 4 }}><Text style={s.body}>Savings goal</Text><ProgressBar actual={q.data?.balance ?? 0} planned={goals.savings} color={C.success} /></View>}
+          {!limits.length && !saving && <Text style={s.muted}>Set a monthly limit to see your progress here.</Text>}
+        </Card>
+
       </ScrollView>
       <Fab label="Add expense" onPress={() => nav.navigate('ExpenseForm', { date: view.day.toISOString() })} />
     </SafeAreaView>

@@ -38,7 +38,7 @@ export function ReportsScreen() {
   const q = useQuery(`report:${period}:${offset}`, async () => {
     const r = periodRange(period, offset);
     const before = periodRange(period, offset - 1).start;
-    const first = trendBuckets(period, r)[0].start;
+    const first = trendBuckets(period, r)[0]?.start ?? r.start;
     const [items, plans, contribs] = await Promise.all([
       fetchExpenses(first < before ? first : before, r.end),
       fetchPlans(r.start, r.end),

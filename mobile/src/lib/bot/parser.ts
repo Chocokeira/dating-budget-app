@@ -1,7 +1,10 @@
 // Membaca pesan sederhana tanpa AI (Indonesia atau Inggris). Kalau ragu, serahkan ke AI.
 import { parseAmount } from '../money.ts';
 
-export type Draft = { name: string; amount: number; category: string; type: 'personal' | 'dating'; daysAgo?: number; date?: string };
+export type Draft = {
+  name: string; amount: number; category: string; type: 'personal' | 'dating'; daysAgo?: number; date?: string;
+  method?: string; paidBy?: 'me' | 'partner';
+};
 export type Parsed =
   | { kind: 'expense'; draft: Draft }
   | { kind: 'need_amount'; draft: Omit<Draft, 'amount'> }
@@ -10,14 +13,14 @@ export type Parsed =
 
 const KEYWORDS: [string, RegExp][] = [
   // food_beverage diperiksa lebih dulu agar "grab food" tidak masuk transportasi.
-  ['food_beverage', /^(makan|minum|sarapan|kopi|jajan|bakso|mie|nasi|ayam|boba|es|dinner|lunch|breakfast|dessert|coffee|food|snack|drink)$/],
+  ['food_beverage', /^(gofood|grabfood|shopeefood|makan|minum|sarapan|kopi|jajan|bakso|mie|nasi|ayam|boba|es|dinner|lunch|breakfast|dessert|coffee|food|snack|drink)$/],
   ['transportation', /^(bensin|parkir|tol|ojek|gojek|grab|taksi|angkot|bus|kereta|gas|fuel|parking|taxi|train|ride)$/],
   ['entertainment', /^(nonton|bioskop|film|game|karaoke|konser|movie|cinema|concert)$/],
   ['shopping', /^(belanja|beli|baju|sepatu|skincare|shopping|clothes|shoes)$/],
 ];
 
 export function categoryFor(text: string): string {
-  const words = text.toLowerCase().split(/\s+/);
+  const words = text.toLowerCase().replace(/\b(go|grab|shopee)[\s-]*food\b/g, '$1food').split(/\s+/);
   return KEYWORDS.find(([, re]) => words.some((w) => re.test(w)))?.[0] ?? 'others';
 }
 

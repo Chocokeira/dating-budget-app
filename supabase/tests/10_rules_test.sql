@@ -172,4 +172,54 @@ select join_couple((select code from solo where who='d')) is not null;
 select check_eq('pasangan baru tidak melihat riwayat lama', (select count(*) from expenses) + (select count(*) from date_plans) + (select count(*) from wallet_contributions), 0);
 select check_eq('pasangan baru berdua', (select count(*) from couple_members), 2);
 reset role;
+-- Gender dan Places (d dan f sekarang berpasangan)
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000d';
+update profiles set gender = 'female' where id = auth.uid();
+update profiles set gender = 'male' where id = '00000000-0000-0000-0000-00000000000f';
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000f';
+select check_eq('gender pasangan terbaca, hanya milik sendiri yang bisa diubah', (select count(*) from profiles where gender = 'female'), 1);
+select check_eq('gender pasangan tidak bisa diubah', (select count(*) from profiles where gender = 'male'), 0);
+reset role; delete from places_seed; delete from places; delete from place_categories; set role authenticated;
+select init_places();
+select init_places();
+select check_eq('daftar awal tepat sekali', (select count(*) from places), 41);
+select check_eq('tiga kategori', (select count(*) from place_categories), 3);
+select check_eq('sudah dikunjungi', (select count(*) from places where rating is not null), 19);
+select check_eq('rating persis', (select (rating*10)::int from places where name='Ayam penyet Pasti Mantap'), 83);
+select expect_error('update places set rating = 11');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000d';
+select check_eq('pasangan melihat daftar yang sama', (select count(*) from places), 41);
+update places set rating = 8.4 where name = 'Podomoro';
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
+select check_eq('orang luar tidak melihat Places', (select count(*) from places) + (select count(*) from place_categories), 0);
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000f';
+select check_eq('perubahan pasangan terlihat', (select count(*) from places where rating = 8.4), 1);
+select leave_couple();
+select check_eq('setelah keluar Places tidak terlihat', (select count(*) from places), 0);
+reset role;
+-- Gabung ruang: kategori bernama sama digabung, tempat kembar tidak digandakan
+insert into auth.users values
+ ('00000000-0000-0000-0000-000000000010','g@x.id','{"display_name":"G","gender":"male"}'),
+ ('00000000-0000-0000-0000-000000000011','h@x.id','{"display_name":"H"}');
+select check_eq('gender saat daftar tersimpan', (select count(*) from profiles where id='00000000-0000-0000-0000-000000000010' and gender='male'), 1);
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000010';
+select create_couple() is not null;
+select init_places();
+insert into places(couple_id, category_id, name, rating) select current_couple_id(), id, 'Kembar', 7 from place_categories where name='Makan';
+insert into places(couple_id, category_id, name) select current_couple_id(), id, 'Punya G' from place_categories where name='Cafe';
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000011';
+select create_couple() is not null;
+select init_places();
+insert into places(couple_id, category_id, name) select current_couple_id(), id, 'kembar' from place_categories where name='Makan';
+reset role;
+update solo set code = (select c.code from couples c join couple_members m on m.couple_id = c.id where m.user_id = '00000000-0000-0000-0000-000000000011') where who = 'd';
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000010';
+select join_couple((select code from solo where who='d')) is not null;
+select check_eq('tempat tergabung tanpa kembar', (select count(*) from places), 2);
+select check_eq('rating dipertahankan', (select count(*) from places where lower(name)='kembar' and rating = 7), 1);
+select check_eq('kategori tidak dobel', (select count(*) from place_categories), 3);
+reset role;
 \echo SEMUA TES LULUS

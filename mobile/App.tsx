@@ -9,7 +9,9 @@ import { ActivityIndicator, Linking, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthScreen, Onboarding } from './src/screens/Auth';
 import { NewPasswordScreen } from './src/screens/Reset';
-import { parseResetLink } from './src/lib/reset';
+import { parseEmailLink, parseResetLink } from './src/lib/reset';
+import { GenderScreen } from './src/screens/Gender';
+import { PlacesScreen } from './src/screens/Places';
 import { supabase } from './src/lib/supabase';
 import { ExpenseFormScreen } from './src/screens/ExpenseForm';
 import { HomeScreen } from './src/screens/Home';
@@ -36,10 +38,10 @@ const Tab = createBottomTabNavigator();
 
 const TABS = [
   ['Home', 'calendar', HomeScreen],
-  ['Reports', 'pie-chart', ReportsScreen],
+  ['Places', 'restaurant', PlacesScreen],
   ['Chat', 'chatbubble-ellipses', ChatScreen],
   ['Wallet', 'wallet', WalletScreen],
-  ['Profile', 'person', ProfileScreen],
+  ['Reports', 'pie-chart', ReportsScreen],
 ] as const;
 
 function Tabs() {
@@ -82,6 +84,13 @@ function useRecovery() {
   const toast = useToast();
   useEffect(() => {
     const read = async (url: string | null | undefined) => {
+      const email = url ? parseEmailLink(url) : null;
+      if (email) {
+        // Token di link tidak dipakai; status dibaca ulang dari sesi yang sedang masuk.
+        const { data } = await supabase.auth.refreshSession();
+        if (!data.session) return toast(email.text || 'Sign in to check your email.');
+        return toast(email.text || (data.user && !data.user.new_email ? 'Email changed' : 'Open the link sent to your other email too.'));
+      }
       const link = url ? parseResetLink(url) : null;
       if (!link) return;
       // Tolak link yang tidak diminta dari HP ini (kurang dari 1 jam) atau saat sudah masuk,
@@ -107,7 +116,7 @@ function useRecovery() {
 }
 
 function Root() {
-  const { session, loading, members } = useApp();
+  const { session, loading, members, userId } = useApp();
   const [invite, clearInvite] = useInviteCode();
   const [recovery, endRecovery] = useRecovery();
   const navState = useRef<any>(undefined); // posisi layar dipertahankan saat tema berganti
@@ -123,6 +132,7 @@ function Root() {
     navState.current = undefined;
     return seen ? <AuthScreen /> : <Onboarding onDone={() => { AsyncStorage.setItem('onboarded', '1').catch(() => {}); setSeen(true); }} />;
   }
+  if (members.find((m) => m.user_id === userId)?.gender === null) return <GenderScreen />;
   if (invite && members.length < 2) {
     return <InviteScreen code={invite} onClose={clearInvite} />;
   }
@@ -137,6 +147,7 @@ function Root() {
         <Stack.Screen name="PlanForm" component={PlanFormScreen} options={{ title: 'Date Plan' }} />
         <Stack.Screen name="PlanDetail" component={PlanDetailScreen} options={{ title: 'Date Details' }} />
         <Stack.Screen name="Notifications" component={NotificationsScreen} />
+        <Stack.Screen name="Profile" component={ProfileScreen} />
         <Stack.Screen name="Account" component={AccountScreen} />
         <Stack.Screen name="Partner" component={PartnerScreen} />
         <Stack.Screen name="Appearance" component={AppearanceScreen} />

@@ -13,10 +13,12 @@ test('rentang periode', () => {
 });
 
 test('bucket tren', () => {
-  assert.equal(trendBuckets('day', periodRange('day', 0, now)).length, 7);
-  assert.equal(trendBuckets('week', periodRange('week', 0, now)).length, 7);
-  assert.equal(trendBuckets('month', periodRange('month', 0, now)).length, 31);
-  assert.equal(trendBuckets('year', periodRange('year', 0, now)).length, 12);
+  assert.equal(trendBuckets('day', periodRange('day', 0, now), now).length, 7);
+  assert.equal(trendBuckets('week', periodRange('week', 0, now), now).length, 7);
+  assert.equal(trendBuckets('month', periodRange('month', 0, now), now).length, 27); // berhenti di hari ini
+  assert.equal(trendBuckets('month', periodRange('month', -1, now), now).length, 30);
+  assert.equal(trendBuckets('month', periodRange('month', 1, now), now).length, 0);
+  assert.equal(trendBuckets('year', periodRange('year', 0, now), now).length, 12);
 });
 
 test('total per kategori dan filter tanggal', () => {

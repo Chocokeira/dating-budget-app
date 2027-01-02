@@ -4,8 +4,9 @@ import React, { useRef, useState } from 'react';
 import { KeyboardAvoidingView, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CoupleArt } from '../components/art';
-import { Button, Card, ErrorText, IconButton, IconCircle, TextField, s, type InputRef } from '../components/ui';
-import { friendlyError, type IconName } from '../lib/data';
+import { Button, Card, ErrorText, Hero, IconButton, IconCircle, TextField, s, type InputRef } from '../components/ui';
+import { GenderPicker } from './Gender';
+import { friendlyError, type Gender, type IconName } from '../lib/data';
 import { supabase } from '../lib/supabase';
 import { C, type ThemeName } from '../theme';
 import { ThemePicker } from './Appearance';
@@ -52,7 +53,8 @@ export function AuthScreen() {
   const [register, setRegister] = useState(false);
   const [forgot, setForgot] = useState(false);
   const [name, setName] = useState('');
-  const [theme, setTheme] = useState<ThemeName>('pink');
+  const [theme, setTheme] = useState<ThemeName | null>(null); // null = ikut gender
+  const [gender, setGender] = useState<Gender | null>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [visible, setVisible] = useState(false);
@@ -79,13 +81,14 @@ export function AuthScreen() {
     setInfo('');
     const found: Errors = {};
     if (register && !name.trim()) found.name = 'Enter a nickname.';
+    if (register && !gender) found.form = 'Choose Male or Female.';
     if (!email.includes('@')) found.email = 'That email is not valid.';
     if (password.length < 8) found.password = 'Password must be at least 8 characters.';
     setErrors(found);
     if (Object.keys(found).length) return;
     setBusy(true);
     const res = register
-      ? await supabase.auth.signUp({ email: email.trim(), password, options: { data: { display_name: name.trim(), theme } } })
+      ? await supabase.auth.signUp({ email: email.trim(), password, options: { data: { display_name: name.trim(), gender, theme: theme ?? (gender === 'male' ? 'blue' : 'pink') } } })
       : await supabase.auth.signInWithPassword({ email: email.trim(), password });
     setBusy(false);
     if (res.error) setErrors({ form: friendlyError(res.error) });
@@ -96,22 +99,25 @@ export function AuthScreen() {
     <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={[s.screen, { flexGrow: 1, justifyContent: 'center' }]} keyboardShouldPersistTaps="handled">
-          <View style={{ alignItems: 'center', gap: 4 }}>
-            <CoupleArt size={160} />
-            <Text style={s.h1}>{forgot ? 'Reset password' : register ? 'Create account' : 'Welcome'}</Text>
-          </View>
+          <Hero style={{ alignItems: 'center' }}>
+            <CoupleArt size={150} />
+            <Text style={[s.hero, s.onHero, { fontSize: 28 }]}>Dating Budget</Text>
+            <Text style={[s.body, s.onHero]}>{forgot ? 'Reset password' : register ? 'Create account' : 'Welcome back'}</Text>
+          </Hero>
           <Card style={{ gap: 12 }}>
-            {register && <TextField label="Nickname" value={name} onChangeText={setName} maxLength={60} error={errors.name}
+            {register && <TextField label="Nickname" icon="person-outline" value={name} onChangeText={setName} maxLength={60} error={errors.name}
               autoComplete="given-name" returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => emailRef.current?.focus()} />}
-            <TextField ref={emailRef} label="Email" value={email} onChangeText={setEmail} autoCapitalize="none" autoCorrect={false} keyboardType="email-address"
+            <TextField ref={emailRef} label="Email" icon="mail-outline" value={email} onChangeText={setEmail} autoCapitalize="none" autoCorrect={false} keyboardType="email-address"
               autoComplete="email" error={errors.email} returnKeyType={forgot ? 'send' : 'next'} submitBehavior="submit" onSubmitEditing={() => (forgot ? sendReset() : passwordRef.current?.focus())} />
-            {!forgot && <TextField ref={passwordRef} label="Password" value={password} onChangeText={setPassword} secureTextEntry={!visible} autoCapitalize="none"
+            {!forgot && <TextField ref={passwordRef} label="Password" icon="lock-closed-outline" value={password} onChangeText={setPassword} secureTextEntry={!visible} autoCapitalize="none"
               autoComplete={register ? 'new-password' : 'current-password'} error={errors.password} returnKeyType="go" onSubmitEditing={submit}
               right={<IconButton icon={visible ? 'eye-off-outline' : 'eye-outline'} label={visible ? 'Hide password' : 'Show password'} onPress={() => setVisible(!visible)} />} />}
             {register && (
               <View style={{ gap: 8 }}>
+                <Text style={s.label}>Gender</Text>
+                <GenderPicker value={gender} onChange={setGender} />
                 <Text style={s.label}>Theme color (optional)</Text>
-                <ThemePicker value={theme} onChange={setTheme} />
+                <ThemePicker value={theme ?? (gender === 'male' ? 'blue' : 'pink')} onChange={setTheme} />
               </View>
             )}
             <ErrorText>{errors.form}</ErrorText>

@@ -29,8 +29,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
   const userId = session?.user.id ?? '';
-  // Nama panggilan untuk pasangan: hanya terlihat oleh pemiliknya.
-  const nickname = (session?.user.user_metadata?.partner_nickname as string | undefined)?.trim();
+  // Nama panggilan diikat ke orangnya (id), jadi tidak menempel ke pasangan baru. Hanya terlihat oleh pemiliknya.
+  const nicknames = session?.user.user_metadata?.partner_nicknames as Record<string, string> | undefined;
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => { setSession(data.session); setAuthReady(true); });
@@ -43,7 +43,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     const [m, c, p] = await Promise.all([
       supabase.from('couple_members').select('user_id, couple_id, monthly_target'),
       supabase.from('couples').select('*'),
-      supabase.from('profiles').select('id, display_name'),
+      supabase.from('profiles').select('*'),
     ]);
     const failed = m.error ?? c.error ?? p.error;
     if (failed) {
@@ -51,10 +51,11 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     } else {
       setError(null);
       const names = new Map(p.data!.map((x) => [x.id, x.display_name as string]));
+      const genders = new Map(p.data!.map((x) => [x.id, x.gender as Member['gender']]));
       // Pengguna tanpa pasangan tetap perlu namanya sendiri.
       const members: Member[] = m.data!.length
-        ? m.data!.map((x) => ({ user_id: x.user_id, name: names.get(x.user_id) ?? 'Partner', monthly_target: x.monthly_target }))
-        : [{ user_id: userId, name: names.get(userId) ?? 'You', monthly_target: 0 }];
+        ? m.data!.map((x) => ({ user_id: x.user_id, name: names.get(x.user_id) ?? 'Partner', monthly_target: x.monthly_target, gender: genders.get(x.user_id) }))
+        : [{ user_id: userId, name: names.get(userId) ?? 'You', monthly_target: 0, gender: genders.get(userId) }];
       setCouple({ id: c.data![0]?.id ?? null, code: c.data![0]?.code ?? null, members, savings: c.data![0]?.savings_goal, datingLimit: c.data![0]?.dating_limit });
     }
     setLoadedFor(userId);
@@ -69,9 +70,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!userId) return;
     const channel = supabase.channel(`sync-${userId}`);
-    for (const table of ['expenses', 'wallet_contributions', 'couple_members', 'couples', 'date_plans', 'date_activities']) {
+    for (const table of ['expenses', 'wallet_contributions', 'couple_members', 'couples', 'profiles', 'date_plans', 'date_activities', 'place_categories', 'places']) {
       channel.on('postgres_changes', { event: '*', schema: 'public', table }, () => {
-        if (table === 'couple_members' || table === 'couples') refresh();
+        if (table === 'couple_members' || table === 'couples' || table === 'profiles') refresh();
         else setVersion((v) => v + 1);
       });
     }
@@ -93,7 +94,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     if (userId && version > 1) scheduleDateReminders().catch(() => {});
   }, [userId, version]);
 
-  const members = nickname ? couple.members.map((m) => (m.user_id === userId ? m : { ...m, name: nickname })) : couple.members;
+  const members = couple.members.map((m) => (m.user_id !== userId && nicknames?.[m.user_id] ? { ...m, name: nicknames[m.user_id] } : m));
 
   const loading = !authReady || (!!userId && loadedFor !== userId);
   return (

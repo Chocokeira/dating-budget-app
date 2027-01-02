@@ -51,7 +51,7 @@ export function TransactionsScreen() {
         sections={groupByDay(shown)}
         keyExtractor={(e) => e.id}
         stickySectionHeadersEnabled={false}
-        contentContainerStyle={{ padding: 16, paddingBottom: 96 }}
+        contentContainerStyle={{ padding: 16 }}
         keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={q.refreshing} onRefresh={q.pull} colors={[C.primary]} />}
         renderSectionHeader={({ section }) => (
@@ -72,7 +72,7 @@ export function TransactionsScreen() {
               <View style={{ flex: 1 }}><TextField icon="search" value={query} onChangeText={setQuery} onClear={() => setQuery('')} placeholder="Search name or note" /></View>
               <IconButton icon="options-outline" label="Filter by category" onPress={() => setFiltering(true)} />
             </View>
-            <SegmentedControl value={type} onChange={setType} options={[{ value: 'all', label: 'All' }, { value: 'personal', label: 'Personal' }, { value: 'dating', label: 'Dating' }]} />
+            <SegmentedControl value={type} onChange={setType} options={[{ value: 'all', label: 'All' }, { value: 'dating', label: 'Dating' }, { value: 'personal', label: 'Personal' }]} />
             {category && <Button kind="secondary" icon="close" title={`${CATEGORIES[category].short} filter`} onPress={() => setCategory(null)} style={{ alignSelf: 'flex-start' }} />}
             {q.data && <Text style={[s.muted, s.number]}>{shown.length} transactions · {formatRupiah(shown.reduce((a, e) => a + e.amount, 0))}</Text>}
             <ErrorState message={q.error} onRetry={q.reload} />

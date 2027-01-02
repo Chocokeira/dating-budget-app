@@ -10,6 +10,8 @@ import { supabase } from '../lib/supabase';
 import { useApp } from '../session';
 import { C } from '../theme';
 
+const WARNING = 'Dating records you already saved will be visible to your partner.';
+
 function useCoupleAction() {
   const { refresh } = useApp();
   const toast = useToast();
@@ -33,6 +35,7 @@ export function InviteScreen({ code, onClose }: { code: string; onClose: () => v
         <Card>
           <Text style={s.h1}>An invite from your partner</Text>
           <Text style={s.body}>Join with Couple Code {code}? Continue only if this code came from your partner.</Text>
+          <Text style={[s.body, { color: C.danger }]}>{WARNING}</Text>
           <ErrorText>{error}</ErrorText>
           <Button title="Join" busy={busy} onPress={() => run(() => supabase.rpc('join_couple', { p_code: code }), 'Connected')} />
           <Button kind="text" title="Cancel" onPress={onClose} />
@@ -44,24 +47,20 @@ export function InviteScreen({ code, onClose }: { code: string; onClose: () => v
 
 /** Pasangan sudah terhubung: nama panggilan dan putus hubungan. */
 function Connected({ partner }: { partner: { user_id: string; name: string } }) {
-  const { session, members, refresh } = useApp();
-  const saved = (session?.user.user_metadata?.partner_nickname as string | undefined) ?? '';
+  const { session, members } = useApp();
+  const all = (session?.user.user_metadata?.partner_nicknames as Record<string, string> | undefined) ?? {};
+  const saved = all[partner.user_id] ?? '';
   const [nickname, setNickname] = useState(saved);
   const [leaving, setLeaving] = useState(false);
   const { busy, error, run } = useCoupleAction();
   const toast = useToast();
 
   async function rename() {
-    const { error: e } = await supabase.auth.updateUser({ data: { partner_nickname: nickname.trim() } });
+    const { error: e } = await supabase.auth.updateUser({ data: { partner_nicknames: { ...all, [partner.user_id]: nickname.trim() } } });
     toast(e ? friendlyError(e) : 'Nickname saved');
   }
   async function disconnect() {
-    await run(async () => {
-      const result = await supabase.rpc('leave_couple');
-      if (!result.error) await supabase.auth.updateUser({ data: { partner_nickname: null } });
-      return result;
-    }, 'Disconnected');
-    await refresh();
+    await run(() => supabase.rpc('leave_couple'), 'Disconnected');
   }
 
   return (
@@ -91,6 +90,7 @@ export function PartnerScreen() {
   const partner = members.find((m) => m.user_id !== userId);
   const [code, setCode] = useState('');
   const [checking, setChecking] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const { busy, error, run } = useCoupleAction();
   const toast = useToast();
 
@@ -113,8 +113,10 @@ export function PartnerScreen() {
       )}
       <Card>
         <TextField label="Enter your partner's code" placeholder="e.g. ABCD2345" value={code} onChangeText={setCode} autoCapitalize="characters" autoCorrect={false} maxLength={8} error={error} />
-        <Button kind="secondary" title="Join" busy={busy} disabled={code.trim().length !== 8} onPress={() => run(() => supabase.rpc('join_couple', { p_code: code }), 'Connected')} />
+        <Button kind="secondary" title="Join" busy={busy} disabled={code.trim().length !== 8} onPress={() => setConfirming(true)} />
       </Card>
+      <ConfirmSheet visible={confirming} onClose={() => setConfirming(false)} title="Join this partner?" confirm="Join" message={WARNING}
+        onConfirm={() => run(() => supabase.rpc('join_couple', { p_code: code }), 'Connected')} />
     </ScrollView>
   );
 }

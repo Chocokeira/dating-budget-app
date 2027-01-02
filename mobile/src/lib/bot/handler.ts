@@ -9,10 +9,12 @@ export type AiResult = {
   category?: string; type?: string; date?: string | null; transcript?: string | null;
   items?: { name: string; price: number }[]; tax?: number; service?: number; discount?: number; total?: number | null;
 };
-export type Pending = { stage: 'amount' | 'confirm'; draft: Partial<Draft> };
+export type Pending = { stage: 'amount' | 'confirm' | 'payer'; draft: Partial<Draft>; extra?: string };
 export type Deps = {
   now: () => Date;
   coupled: boolean;
+  /** Diisi jika pasangan sudah terhubung: catatan Dating ditanya siapa yang bayar. */
+  partner?: { me: string; name: string };
   pending: { current: Pending | null };
   hasRecent(name: string, amount: number): Promise<boolean>;
   save(draft: Draft, requestId: string): Promise<void>;
@@ -26,34 +28,60 @@ const CATEGORY: Record<string, string> = {
 };
 export const HELP = 'Type what you spent, like "coffee 25k".';
 
+// Jawaban singkat sehari-hari. "Tidak" diperiksa lebih dulu ("ya udah gak usah" = tidak).
+const TAIL = '( (deh|aja|dong|kak|sih|ya|kok|usah|jadi))*';
+const NO = new RegExp(`^((ya ?udah|yaudah) )?(n|no|nope|cancel|batal|batalin|skip|jangan|tidak|tdk|gak|ga|g|nggak|ngga|enggak|engga|(gak|ga|nggak|ngga|enggak|tidak) ?(usah|jadi|dulu)|gausah|gajadi)${TAIL}$`);
+const YES = new RegExp(`^(y|yes|ya+|iya+|yoi|ok|oke|okay|sip|siap|boleh|gas|lanjut|simpan|save|udah|ya ?udah|yaudah)( (deh|aja|dong|kak|sih|ya|simpan|lanjut|boleh))*$`);
+const plain = (t: string) => t.toLowerCase().replace(/[.,!?]+/g, ' ').replace(/\s+/g, ' ').trim();
+
+const METHOD: Record<string, string> = {
+  cash: 'cash', tunai: 'cash', qris: 'qris', gopay: 'e_wallet', ovo: 'e_wallet', dana: 'e_wallet', shopeepay: 'e_wallet',
+  transfer: 'bank_transfer', tf: 'bank_transfer', debit: 'debit_card', kredit: 'credit_card',
+};
+const FILLER = /^(aja|saja|deh|ya|yah|dong|kak|kk|bang|mas|mbak|sih|nih|kok|pake|pakai|via|bayar|harganya|totalnya|itu|rp)$/;
+
+/** "50 ribu ya kak" atau "50rb cash": ambil nominal dan cara bayar, sisanya diabaikan. */
+function amountReply(text: string): { word: string; method?: string } | null {
+  const joined = text.toLowerCase().replace(/(\d)\s+(k|rb|ribu|jt|juta)\b/g, '$1$2').replace(/\brp\.?\s*(\d)/g, '$1');
+  const words = joined.split(/\s+/).map((w) => w.replace(/[.,!?]+$/, '')).filter(Boolean);
+  const method = words.map((w) => METHOD[w]).find(Boolean);
+  const rest = words.filter((w) => !METHOD[w] && !FILLER.test(w));
+  return rest.length === 1 && /^\d/.test(rest[0]) ? { word: rest[0], method } : null;
+}
+
 export async function handleMessage(msg: Incoming, deps: Deps): Promise<string> {
   const text = msg.text?.trim() ?? '';
   const pending = deps.pending.current;
   if (pending && msg.kind === 'text') {
-    if (/^(no|cancel|batal|tidak|gak)$/i.test(text)) {
+    const said = plain(text);
+    if (NO.test(said)) {
       deps.pending.current = null;
       return 'Canceled.';
     }
-    if (pending.stage === 'confirm' && /^(y|yes|ya+|iya+|ok|oke|sip|boleh)[.!]*$/i.test(text)) {
+    if (pending.stage === 'confirm' && YES.test(said)) {
       const draft = pending.draft as Draft;
-      // Disetujui setelah diberi tahu belum punya pasangan: simpan sebagai personal.
-      const reply = await commit(deps.coupled ? draft : { ...draft, type: 'personal' });
       deps.pending.current = null;
-      return reply;
+      // Disetujui setelah diberi tahu belum punya pasangan: simpan sebagai personal.
+      return finish(deps.coupled ? draft : { ...draft, type: 'personal' });
     }
     if (pending.stage === 'amount') {
-      // "50 rb aja" tetap dibaca 50rb
-      const reply = text.toLowerCase()
-        .replace(/\s*\b(aja|saja|deh|ya|dong)\b/g, '')
-        .replace(/(\d)\s+(k|rb|ribu|jt|juta)\b/, '$1$2').trim();
-      const amount = parseAmount(reply);
-      if (amount !== null && amount >= 500) {
+      const reply = amountReply(text);
+      if (reply) {
+        const amount = parseAmount(reply.word);
+        // Masih angka yang meragukan: simpan draf dan tanya lagi.
+        if (amount === null || amount < 500) return 'Not clear. Try 50k or 50000.';
         deps.pending.current = null;
-        return consider({ ...pending.draft, amount } as Draft);
+        return consider({ ...pending.draft, amount, ...(reply.method ? { method: reply.method } : {}) } as Draft);
       }
-      // Masih angka yang meragukan: simpan draf dan tanya lagi.
-      if (/^(rp\.?\s*)?\d[\d.,]*(\s*[a-z]+)?$/.test(reply))
-        return `Not clear. Try 50k or 50000.`;
+    }
+    if (pending.stage === 'payer' && deps.partner) {
+      const who = payer(said, deps.partner);
+      if (who) {
+        deps.pending.current = null;
+        return (await commit({ ...pending.draft, paidBy: who } as Draft)) + (pending.extra ?? '');
+      }
+      // Bukan catatan baru: tanyakan lagi supaya drafnya tidak hilang.
+      if (parseExpenseText(text).kind === 'unsure') return 'Who paid?';
     }
   }
   deps.pending.current = null; // pesan baru menggantikan draf lama
@@ -109,12 +137,26 @@ export async function handleMessage(msg: Incoming, deps: Deps): Promise<string> 
     if (await deps.hasRecent(draft.name, draft.amount)) {
       return confirm(draft, `Already saved "${draft.name}" ${formatRupiah(draft.amount)}. Save again?`);
     }
+    return finish(draft, extra);
+  }
+  async function finish(draft: Draft, extra = ''): Promise<string> {
+    if (draft.type === 'dating' && deps.partner && !draft.paidBy) {
+      deps.pending.current = { stage: 'payer', draft, extra };
+      return 'Who paid?';
+    }
     return (await commit(draft)) + extra;
   }
   async function commit(draft: Draft) {
     await deps.save(draft, msg.id);
-    return `Saved ✓ ${draft.name} ${formatRupiah(draft.amount)} · ${CATEGORY[draft.category]} · ${draft.type === 'dating' ? 'Dating' : 'Personal'}`;
+    return `Saved ✓ ${draft.name} ${formatRupiah(draft.amount)} · ${CATEGORY[draft.category]} · ${draft.type === 'dating' ? 'Dating' : 'Personal'}${draft.paidBy && deps.partner ? ` · paid by ${draft.paidBy === 'me' ? deps.partner.me : deps.partner.name}` : ''}`;
   }
+}
+
+function payer(said: string, names: { me: string; name: string }): 'me' | 'partner' | null {
+  const who = said.replace(/( (yang|yg))?( (bayar|bayarin|paid))?( (aja|deh|dong|kak|sih|ya))*$/, '');
+  if (who === names.me.toLowerCase() || /^(me|i|aku|saya|gue|gw)$/.test(who)) return 'me';
+  if (who === names.name.toLowerCase() || /^(partner|dia|pasangan|pacar|ayang|sayang|doi)$/.test(who)) return 'partner';
+  return null;
 }
 
 function isAmount(n: unknown): n is number {

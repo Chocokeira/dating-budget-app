@@ -31,7 +31,9 @@ export type Expense = {
 };
 
 export type Contribution = { id: string; user_id: string; amount: number; note: string | null; contributed_at: string };
-export type Member = { user_id: string; name: string; monthly_target: number };
+export type Gender = 'male' | 'female';
+/** gender: null = belum dipilih, undefined = database belum diperbarui. */
+export type Member = { user_id: string; name: string; monthly_target: number; gender?: Gender | null };
 
 export function monthRange(offset: number) {
   const now = new Date();
@@ -49,6 +51,10 @@ const MESSAGES: [string, string][] = [
   ['Invalid login credentials', 'Wrong email or password.'],
   ['Email address not authorized', 'This email can\'t receive messages yet. Email sending needs setup (see the guide).'],
   ['rate limit', 'Too many emails. Try again in an hour.'],
+  ['should be different', 'The new password must be different from the old one.'],
+  ['already been registered', 'That email is already used by another account.'],
+  ['init_places', 'Run 0009_gender_places.sql in Supabase first.'],
+  ['place_categories_couple_id_lower', 'That category already exists.'],
   ['NO_PARTNER', 'You have no partner to disconnect from.'],
   ['leave_couple', 'Run 0008_disconnect_partner.sql in Supabase first.'],
   ['Email not confirmed', 'Email not confirmed. Check your inbox.'],

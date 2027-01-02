@@ -49,8 +49,9 @@ export function SplitBar({ left, right }: { left: Slice; right: Slice }) {
 /** Grafik garis; tekan sebuah titik untuk melihat nilainya. */
 export function LineChart({ points }: { points: { label: string; value: number }[] }) {
   const [picked, setPicked] = useState<number | null>(null);
+  if (!points.length) return <Text style={s.muted}>No data yet.</Text>;
   const W = 300, H = 140, max = Math.max(1, ...points.map((p) => p.value));
-  const x = (i: number) => 22 + (i * (W - 44)) / Math.max(1, points.length - 1);
+  const x = (i: number) => (points.length === 1 ? W / 2 : 22 + (i * (W - 44)) / (points.length - 1));
   const y = (v: number) => H - 22 - (v / max) * (H - 36);
   const step = points.length > 12 ? Math.ceil(points.length / 5) : points.length > 7 ? 2 : 1;
   const chosen = picked !== null ? points[picked] : undefined;

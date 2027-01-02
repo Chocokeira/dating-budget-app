@@ -26,13 +26,15 @@ export function periodRange(period: Period, offset: number, now = new Date()): R
 }
 
 /** Titik-titik grafik tren. Harian memakai 7 hari terakhir agar ada trennya. */
-export function trendBuckets(period: Period, range: Range): { label: string; start: Date; end: Date }[] {
+export function trendBuckets(period: Period, range: Range, now = new Date()): { label: string; start: Date; end: Date }[] {
+  // Grafik berhenti di hari ini: titik masa depan tidak digambar.
   if (period === 'year') {
-    return MONTHS.map((label, i) => ({ label, start: new Date(range.start.getFullYear(), i, 1), end: new Date(range.start.getFullYear(), i + 1, 1) }));
+    return MONTHS.map((label, i) => ({ label, start: new Date(range.start.getFullYear(), i, 1), end: new Date(range.start.getFullYear(), i + 1, 1) }))
+      .filter((b) => b.start <= now);
   }
   const first = period === 'day' ? day(range.start, -6) : range.start;
   const out: { label: string; start: Date; end: Date }[] = [];
-  for (let d = first; d < range.end; d = day(d, 1)) out.push({ label: short(d), start: d, end: day(d, 1) });
+  for (let d = first; d < range.end && d <= now; d = day(d, 1)) out.push({ label: short(d), start: d, end: day(d, 1) });
   return out;
 }
 

@@ -93,3 +93,47 @@ test('grab food termasuk makanan', () => {
   const ride = parseExpenseText('grab 20k');
   assert.equal(ride.kind === 'expense' && ride.draft.category, 'transportation');
 });
+
+test('balasan nominal sehari-hari memakai nama awal', async () => {
+  for (const [reply, method] of [['50rb cash', 'cash'], ['50 ribu ya kak', undefined], ['Rp 50.000 pake qris ya', 'qris']] as const) {
+    const f = fake();
+    await f.send('bensin');
+    await f.send(reply);
+    assert.deepEqual([f.saved[0].name, f.saved[0].amount, f.saved[0].method], ['bensin', 50000, method]);
+  }
+});
+
+test('"ya udah" setuju, "gak usah" batal', async () => {
+  const f = fake();
+  f.setRecent(true);
+  await f.send('kopi 20rb');
+  await f.send('ya udah');
+  assert.equal(f.saved.length, 1);
+  await f.send('kopi 20rb');
+  assert.equal(await f.send('gak usah'), 'Canceled.');
+  await f.send('kopi 20rb');
+  assert.equal(await f.send('ya udah gak jadi deh'), 'Canceled.');
+  assert.equal(f.saved.length, 1);
+});
+
+test('gofood, grabfood, shopeefood masuk Food', () => {
+  for (const name of ['gofood', 'grabfood', 'shopeefood', 'grab food', 'go food', 'shopee food']) {
+    const p = parseExpenseText(`${name} 30rb`);
+    assert.equal(p.kind === 'expense' && p.draft.category, 'food_beverage', name);
+  }
+});
+
+test('catatan dating menanyakan siapa yang bayar', async () => {
+  for (const [reply, who] of [['aku', 'me'], ['dia yang bayar', 'partner'], ['Rafi', 'partner']] as const) {
+    const saved: Draft[] = [];
+    const deps: Deps = {
+      now: () => new Date(), coupled: true, partner: { me: 'Salwa', name: 'Rafi' }, pending: { current: null },
+      hasRecent: async () => false, save: async (d) => { saved.push(d); }, spent: async () => ({ personal: 0, dating: 0 }), ai: async () => ({ is_expense: false }),
+    };
+    const send = (text: string) => handleMessage({ id: 'x', kind: 'text', text }, deps);
+    assert.equal(await send('dinner dating 100k'), 'Who paid?');
+    assert.equal(saved.length, 0);
+    assert.match(await send(reply), /paid by/);
+    assert.equal(saved[0].paidBy, who);
+  }
+});
