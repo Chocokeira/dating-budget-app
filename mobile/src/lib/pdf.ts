@@ -19,7 +19,7 @@ const table = (head: string[], rows: string[][]) => rows.length
   : '<p>No data.</p>';
 
 export function reportHtml(d: {
-  label: string; filter: string; items: Expense[]; categories: Bar[]; compare: Bar[]; plans: Plan[];
+  owner: string; exportedAt: string; label: string; filter: string; items: Expense[]; categories: Bar[]; compare: Bar[]; plans: Plan[];
   contribs: Contribution[]; nameOf: (id: string) => string;
 }) {
   const total = d.items.reduce((a, e) => a + e.amount, 0);
@@ -30,10 +30,10 @@ export function reportHtml(d: {
     tr{page-break-inside:avoid}
   </style></head><body>
   <h1>Spending Report</h1>
-  <p>${esc(d.label)} · Filter: ${d.filter === 'all' ? 'All' : d.filter === 'dating' ? 'Dating' : 'Personal'}<br>Total: <b>${formatRupiah(total)}</b></p>
+  <p>${esc(d.owner)} · exported ${esc(d.exportedAt)}<br>${esc(d.label)} · Filter: ${d.filter === 'all' ? 'All' : d.filter === 'dating' ? 'Dating' : 'Personal'}<br>Total: <b>${formatRupiah(total)}</b></p>
   <h2>Categories</h2>${d.categories.length ? bars(d.categories) : '<p>No data.</p>'}
   <h2>Personal vs Dating</h2>${bars(d.compare)}
-  <h2>Planned vs actual</h2>${table(['Date', 'Planned', 'Actual', 'Difference'],
+  <h2>Planned vs actual</h2>${table(['Date plan', 'Planned', 'Actual', 'Difference'],
     d.plans.map((p) => [esc(p.title), formatRupiah(p.planned), formatRupiah(p.actual), formatRupiah(p.planned - p.actual)]))}
   <h2>Wallet contributions</h2>${table(['Date', 'Name', 'Amount'],
     d.contribs.map((c) => [dateLabel(new Date(c.contributed_at)), esc(d.nameOf(c.user_id)), formatRupiah(c.amount)]))}

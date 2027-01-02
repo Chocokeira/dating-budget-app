@@ -50,9 +50,9 @@ export function SplitBar({ left, right }: { left: Slice; right: Slice }) {
 export function LineChart({ points }: { points: { label: string; value: number }[] }) {
   const [picked, setPicked] = useState<number | null>(null);
   const W = 300, H = 140, max = Math.max(1, ...points.map((p) => p.value));
-  const x = (i: number) => 12 + (i * (W - 24)) / Math.max(1, points.length - 1);
+  const x = (i: number) => 22 + (i * (W - 44)) / Math.max(1, points.length - 1);
   const y = (v: number) => H - 22 - (v / max) * (H - 36);
-  const step = Math.ceil(points.length / 7);
+  const step = points.length > 12 ? Math.ceil(points.length / 5) : points.length > 7 ? 2 : 1;
   const chosen = picked !== null ? points[picked] : undefined;
   return (
     <View>
@@ -62,7 +62,7 @@ export function LineChart({ points }: { points: { label: string; value: number }
         <Polyline fill="none" stroke={C.primary} strokeWidth={2.5} points={points.map((p, i) => `${x(i)},${y(p.value)}`).join(' ')} />
         {points.map((p, i) => <Circle key={i} cx={x(i)} cy={y(p.value)} r={picked === i ? 5 : 2.5} fill={C.primary} />)}
         {points.map((p, i) => i % step === 0 ? <SvgText key={`t${i}`} x={x(i)} y={H - 6} fontSize={11} fill={C.muted} textAnchor="middle">{p.label}</SvgText> : null)}
-        {points.map((_, i) => <Rect key={`h${i}`} x={x(i) - (W - 24) / points.length / 2} y={0} width={(W - 24) / points.length} height={H} fill="transparent" onPress={() => setPicked(i)} />)}
+        {points.map((_, i) => <Rect key={`h${i}`} x={x(i) - (W - 44) / points.length / 2} y={0} width={(W - 44) / points.length} height={H} fill="transparent" onPress={() => setPicked(i)} />)}
       </Svg>
     </View>
   );

@@ -24,6 +24,7 @@ Aturan penting: jangan pernah mengirim atau menyimpan secret key, token, atau pa
     - `0005_goals.sql` (wajib sejak versi 2.0)
     - `0006_join_from_solo.sql` (wajib agar pengguna yang sudah memakai mode solo bisa bergabung dengan pasangan)
     - `0007_wallet_notif_only_if_used.sql` (notifikasi saldo menipis hanya muncul jika wallet dipakai)
+    - `0008_disconnect_partner.sql` (putus dan sambung pasangan)
 3. Jika muncul galat tentang `pg_cron`, aktifkan dulu di **Database > Extensions**, lalu jalankan ulang file tersebut.
 
 # 2. APK
@@ -65,6 +66,22 @@ Tanpa bagian ini, pengingat jadwal tetap dijadwalkan di HP, dan peringatan budge
 5. Di Supabase buka **Database > Webhooks**, buat webhook: tabel `notifications`, event **Insert**, tipe HTTP POST ke `https://ogrkfwlbxuurrkqqjwld.supabase.co/functions/v1/push`, dengan header `x-webhook-secret` berisi nilai yang sama.
 6. Build ulang APK (**Actions > Build APK Android > Re-run all jobs**), instal, lalu buka aplikasi dan izinkan notifikasi.
 
+# Lupa password
+
+1. Di Supabase buka **Authentication > URL Configuration**, pada **Redirect URLs** tekan **Add URL**, isi `datingbudget://reset`, lalu simpan.
+2. Email bawaan Supabase hanya terkirim ke anggota tim proyek, maksimal 2 email per jam. Agar pasangan atau pengguna lain juga menerima email, pasang SMTP sendiri di **Authentication > Emails > SMTP Settings**. Contoh Gmail:
+    - Host `smtp.gmail.com`, port `465`.
+    - Username: alamat Gmail kamu.
+    - Password: **App Password** dari akun Google (butuh verifikasi dua langkah). Isikan hanya di halaman itu.
+    - Sender email: alamat Gmail yang sama.
+3. Di aplikasi tekan **Forgot password?**, lalu buka link di email **pada HP yang sama**, dalam 1 jam.
+
+# Putus dan sambung pasangan
+
+- **Profile > Partner > Disconnect**. Yang keluar tidak lagi melihat pengeluaran bersama, rencana, dan wallet. Yang tinggal tetap menyimpannya dan mendapat Couple Code baru.
+- Untuk menyambung lagi, masukkan Couple Code baru tersebut. Riwayat bersama muncul kembali.
+- Pasangan baru selalu mulai dari data bersama yang kosong.
+
 # Peta menu
 
 | Menu | Isi |
@@ -88,7 +105,7 @@ Tanpa bagian ini, pengingat jadwal tetap dijadwalkan di HP, dan peringatan budge
 
 | Gejala | Periksa |
 |---|---|
-| "Database is not set up" | File 0003 sampai 0007 sudah dijalankan? |
+| "Database is not set up" | File 0003 sampai 0008 sudah dijalankan? |
 | Target tidak bisa disimpan | File 0005 sudah dijalankan? |
 | Kode pasangan ditolak untuk pengguna solo | File 0006 sudah dijalankan? |
 | Chat bilang AI belum disiapkan | Fungsi `ai` sudah ter-deploy dan `GEMINI_API_KEY` sudah diisi |

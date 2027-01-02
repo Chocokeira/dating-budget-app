@@ -68,7 +68,7 @@ test('suara: nominal karangan AI ditolak, struk diperiksa', async () => {
 test('balasan nominal dengan kata tambahan tidak tersimpan sebagai nama', async () => {
   const f = fake();
   await f.send('bensin');
-  assert.match(await f.send('50 aja'), /unclear/);
+  assert.match(await f.send('50 aja'), /Not clear/);
   assert.equal(f.saved.length, 0);
   await f.send('50rb');
   assert.deepEqual([f.saved[0].name, f.saved[0].amount], ['bensin', 50000]);

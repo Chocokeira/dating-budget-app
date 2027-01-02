@@ -4,7 +4,7 @@ import { useNavigation } from '@react-navigation/native';
 import React, { useRef, useState } from 'react';
 import { PanResponder, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Button, Card, EmptyState, ErrorState, ExpenseRow, Fab, IconButton, PressableScale, ProgressBar, SegmentedControl, Skeleton, Switcher, s } from '../components/ui';
+import { Button, Card, EmptyState, ErrorState, ExpenseRow, Fab, Hero, IconButton, SectionTitle, PressableScale, ProgressBar, SegmentedControl, Skeleton, Switcher, s } from '../components/ui';
 import { dateLabel, monthLabel, monthRange, timeLabel, type Expense, type ExpenseType } from '../lib/data';
 import { sameDay } from '../lib/dates';
 import { fetchExpenses } from '../lib/expenses';
@@ -65,20 +65,19 @@ export function HomeScreen() {
     <SafeAreaView edges={['top']} style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={[s.screen, { paddingBottom: 96 }]}
         refreshControl={<RefreshControl refreshing={q.refreshing} onRefresh={() => { refresh(); q.pull(); }} colors={[C.primary]} />}>
-        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <View style={{ width: 48 }} />
-          <View style={{ flex: 1 }}><Switcher title={monthLabel(start)} onPrevious={() => move(-1)} onNext={() => move(1)} /></View>
-          <View>
-            <IconButton icon="notifications-outline" label={q.data?.unread ? 'Notifications, unread' : 'Notifications'} onPress={() => nav.navigate('Notifications')} />
-            {q.data?.unread && <View style={{ position: 'absolute', top: 10, right: 10, width: 10, height: 10, borderRadius: 5, backgroundColor: C.danger }} />}
+        <Hero style={{ alignItems: 'center', paddingHorizontal: 4 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', alignSelf: 'stretch' }}>
+            <View style={{ width: 48 }} />
+            <View style={{ flex: 1 }}><Switcher color={C.onPrimary} title={monthLabel(start)} onPrevious={() => move(-1)} onNext={() => move(1)} /></View>
+            <View>
+              <IconButton icon="notifications-outline" color={C.onPrimary} label={q.data?.unread ? 'Notifications, unread' : 'Notifications'} onPress={() => nav.navigate('Notifications')} />
+              {q.data?.unread && <View style={{ position: 'absolute', top: 10, right: 10, width: 10, height: 10, borderRadius: 5, backgroundColor: C.peach }} />}
+            </View>
           </View>
-        </View>
+          <Text style={[s.muted, s.onHero]}>{view.offset === 0 ? 'Spent this month' : `Spent in ${monthLabel(start)}`}</Text>
+          <Text numberOfLines={1} adjustsFontSizeToFit style={[s.hero, s.onHero]}>{q.data ? formatRupiah(sum(shown)) : '…'}</Text>
+        </Hero>
         <ErrorState message={appError ?? q.error} onRetry={() => { refresh(); q.reload(); }} />
-
-        <View style={{ alignItems: 'center' }}>
-          <Text style={s.muted}>{view.offset === 0 ? 'Spent this month' : `Spent in ${monthLabel(start)}`}</Text>
-          {q.data ? <Text numberOfLines={1} adjustsFontSizeToFit style={s.hero}>{formatRupiah(sum(shown))}</Text> : <View style={{ width: 180 }}><Skeleton rows={1} height={40} /></View>}
-        </View>
         {coupleId && <SegmentedControl value={scope} onChange={setScope} options={[{ value: 'all', label: 'All' }, { value: 'personal', label: 'Personal' }, { value: 'dating', label: 'Dating' }]} />}
 
         <View {...swipe.panHandlers}>
@@ -114,10 +113,8 @@ export function HomeScreen() {
         </View>
 
         <Card>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-            <Text style={s.h2}>Targets</Text>
-            <Button kind="text" title={limits.length || saving ? 'Edit' : 'Set up'} onPress={() => nav.navigate('Goals')} />
-          </View>
+          <SectionTitle icon="flag-outline" title="Targets" color={C.primary}
+            right={<Button kind="text" title={limits.length || saving ? 'Edit' : 'Set up'} onPress={() => nav.navigate('Goals')} />} />
           {limits.map((t) => <View key={t.label} style={{ gap: 4 }}><Text style={s.body}>{t.label}</Text><ProgressBar actual={t.actual} planned={t.planned} /></View>)}
           {saving && <View style={{ gap: 4 }}><Text style={s.body}>Savings goal</Text><ProgressBar actual={q.data?.balance ?? 0} planned={goals.savings} color={C.success} /></View>}
           {!limits.length && !saving && <Text style={s.muted}>Set a monthly limit to see your progress here.</Text>}

@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import { ScrollView, Share, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useToast } from '../components/snackbar';
-import { Avatar, Button, Card, ErrorText, TextField, s } from '../components/ui';
+import { ConfirmSheet } from '../components/sheet';
+import { Avatar, Button, Card, ErrorText, SectionTitle, TextField, personColor, s } from '../components/ui';
 import { INVITE_URL } from '../config';
 import { friendlyError } from '../lib/data';
 import { supabase } from '../lib/supabase';
@@ -41,6 +42,50 @@ export function InviteScreen({ code, onClose }: { code: string; onClose: () => v
   );
 }
 
+/** Pasangan sudah terhubung: nama panggilan dan putus hubungan. */
+function Connected({ partner }: { partner: { user_id: string; name: string } }) {
+  const { session, members, refresh } = useApp();
+  const saved = (session?.user.user_metadata?.partner_nickname as string | undefined) ?? '';
+  const [nickname, setNickname] = useState(saved);
+  const [leaving, setLeaving] = useState(false);
+  const { busy, error, run } = useCoupleAction();
+  const toast = useToast();
+
+  async function rename() {
+    const { error: e } = await supabase.auth.updateUser({ data: { partner_nickname: nickname.trim() } });
+    toast(e ? friendlyError(e) : 'Nickname saved');
+  }
+  async function disconnect() {
+    await run(async () => {
+      const result = await supabase.rpc('leave_couple');
+      if (!result.error) await supabase.auth.updateUser({ data: { partner_nickname: null } });
+      return result;
+    }, 'Disconnected');
+    await refresh();
+  }
+
+  return (
+    <ScrollView contentContainerStyle={s.screen} keyboardShouldPersistTaps="handled">
+      <Card style={{ alignItems: 'center' }}>
+        <Avatar name={partner.name} size={72} colors={personColor(members, partner.user_id)} />
+        <Text style={s.h1}>{partner.name}</Text>
+        <Text style={[s.muted, { textAlign: 'center' }]}>Connected. Dating expenses, plans, and the wallet are shared.</Text>
+      </Card>
+      <Card>
+        <SectionTitle icon="create-outline" title="Partner nickname" />
+        <TextField value={nickname} onChangeText={setNickname} maxLength={40} placeholder="e.g. Sayang" />
+        <Text style={s.muted}>Only you see this name.</Text>
+        <Button kind="secondary" title="Save nickname" onPress={rename} disabled={nickname.trim() === saved} />
+      </Card>
+      <ErrorText>{error}</ErrorText>
+      <Button kind="danger" icon="unlink-outline" title="Disconnect" busy={busy} onPress={() => setLeaving(true)} />
+      <ConfirmSheet visible={leaving} onClose={() => setLeaving(false)} title={`Disconnect from ${partner.name}?`} danger confirm="Disconnect"
+        message={`You will no longer see shared expenses, plans, and the wallet. To reconnect, ask ${partner.name} for their new Couple Code.`}
+        onConfirm={disconnect} />
+    </ScrollView>
+  );
+}
+
 export function PartnerScreen() {
   const { userId, coupleId, coupleCode, members, refresh } = useApp();
   const partner = members.find((m) => m.user_id !== userId);
@@ -49,17 +94,7 @@ export function PartnerScreen() {
   const { busy, error, run } = useCoupleAction();
   const toast = useToast();
 
-  if (partner) {
-    return (
-      <ScrollView contentContainerStyle={s.screen}>
-        <Card style={{ alignItems: 'center' }}>
-          <Avatar name={partner.name} size={72} />
-          <Text style={s.h1}>{partner.name}</Text>
-          <Text style={s.muted}>Connected. Dating expenses, plans, and the wallet are shared.</Text>
-        </Card>
-      </ScrollView>
-    );
-  }
+  if (partner) return <Connected partner={partner} />;
 
   return (
     <ScrollView contentContainerStyle={s.screen} keyboardShouldPersistTaps="handled">
@@ -77,7 +112,7 @@ export function PartnerScreen() {
         </Card>
       )}
       <Card>
-        <TextField label="Enter your partner's code" value={code} onChangeText={setCode} autoCapitalize="characters" autoCorrect={false} maxLength={8} error={error} />
+        <TextField label="Enter your partner's code" placeholder="e.g. ABCD2345" value={code} onChangeText={setCode} autoCapitalize="characters" autoCorrect={false} maxLength={8} error={error} />
         <Button kind="secondary" title="Join" busy={busy} disabled={code.trim().length !== 8} onPress={() => run(() => supabase.rpc('join_couple', { p_code: code }), 'Connected')} />
       </Card>
     </ScrollView>

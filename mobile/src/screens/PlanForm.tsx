@@ -1,3 +1,4 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { useHeaderHeight } from '@react-navigation/elements';
 import { useNavigation, usePreventRemove, useRoute } from '@react-navigation/native';
@@ -9,14 +10,21 @@ import { AmountSheet } from '../components/amount';
 import { haptic } from '../components/motion';
 import { ConfirmSheet } from '../components/sheet';
 import { useToast } from '../components/snackbar';
-import { Button, Card, ErrorText, IconButton, ListRow, TextField, s } from '../components/ui';
-import { dateLabel, friendlyError, timeLabel } from '../lib/data';
+import { Button, Card, ErrorText, IconButton, ListRow, PressableScale, SectionTitle, TextField, s } from '../components/ui';
+import { dateLabel, friendlyError, timeLabel, type IconName } from '../lib/data';
 import { formatRupiah } from '../lib/money';
 import type { Plan } from '../lib/plans';
 import { supabase } from '../lib/supabase';
 import { useApp } from '../session';
+import { C } from '../theme';
 
 type Row = { id: string; name: string; amount: number };
+
+// Aktivitas umum yang tinggal diketuk; nama lain tetap bisa diketik sendiri.
+const PRESETS: [string, IconName][] = [
+  ['Dinner', 'restaurant-outline'], ['Lunch', 'fast-food-outline'], ['Coffee', 'cafe-outline'], ['Snacks', 'ice-cream-outline'],
+  ['Movie', 'film-outline'], ['Hang out', 'happy-outline'], ['Shopping', 'bag-outline'], ['Transport', 'car-outline'], ['Gift', 'gift-outline'],
+];
 
 export function PlanFormScreen() {
   const nav = useNavigation<any>();
@@ -82,20 +90,29 @@ export function PlanFormScreen() {
   return (
     <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={headerHeight} style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={s.screen} keyboardShouldPersistTaps="handled">
-        <TextField label="Date name" value={form.title} onChangeText={(title) => patch({ title })} maxLength={100} placeholder="Saturday night" />
+        <TextField label="Date name" value={form.title} onChangeText={(title) => patch({ title })} maxLength={100} placeholder="e.g. Saturday night" />
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <Button kind="secondary" icon="calendar-outline" title={dateLabel(date)} onPress={() => setPicker('date')} style={{ flex: 1 }} />
           <Button kind="secondary" icon="time-outline" title={timeLabel(date)} onPress={() => setPicker('time')} style={{ flex: 1 }} />
         </View>
         <TextField label="Location" value={form.location} onChangeText={(location) => patch({ location })} onClear={() => patch({ location: '' })} />
         <Card>
-          <Text style={s.h2}>Activities</Text>
-          {!form.rows.length && <Text style={s.muted}>Add what you will do and its budget.</Text>}
+          <SectionTitle icon="sparkles-outline" title="Activities" />
+          <Text style={s.muted}>Tap to add, then set the budget.</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {PRESETS.map(([name, icon]) => (
+              <PressableScale key={name} accessibilityLabel={`Add ${name}`} onPress={() => open({ id: Crypto.randomUUID(), name, amount: 0 })}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40, paddingHorizontal: 12, borderRadius: 20, backgroundColor: C.accentSoft }}>
+                <Ionicons name={icon} size={16} color={C.accentText} />
+                <Text maxFontSizeMultiplier={1.3} style={{ color: C.accentText, fontWeight: '600', fontSize: 13 }}>{name}</Text>
+              </PressableScale>
+            ))}
+          </View>
           {form.rows.map((r) => (
             <ListRow key={r.id} title={r.name} value={formatRupiah(r.amount)} onPress={() => open(r)}
               right={<IconButton icon="trash-outline" size={18} label={`Remove ${r.name}`} onPress={() => patch({ rows: form.rows.filter((x) => x.id !== r.id) })} />} />
           ))}
-          <Button kind="text" icon="add" title="Add activity" onPress={() => open({ id: Crypto.randomUUID(), name: '', amount: 0 })} />
+          <Button kind="text" icon="add" title="Other activity" onPress={() => open({ id: Crypto.randomUUID(), name: '', amount: 0 })} />
         </Card>
         <TextField label="Plan notes" value={form.note} onChangeText={(note) => patch({ note })} multiline />
       </ScrollView>
@@ -108,7 +125,7 @@ export function PlanFormScreen() {
         onValueChange={(_e, d) => { setPicker(null); patch({ date: d.getTime() }); }} onDismiss={() => setPicker(null)} />}
       <AmountSheet visible={sheetOpen} onClose={() => setSheetOpen(false)} title="Activity" initial={activity?.amount ?? 0} allowZero
         onSave={saveActivity} hideKeypad={naming}
-        extra={<TextField value={activity?.name ?? ''} placeholder="Dinner" maxLength={100} returnKeyType="done"
+        extra={<TextField value={activity?.name ?? ''} placeholder="Activity name" maxLength={100} returnKeyType="done"
           onChangeText={(name) => setActivity((a) => a && { ...a, name })} onFocus={() => setNaming(true)} onBlur={() => setNaming(false)} />} />
       <ConfirmSheet visible={!!leave} onClose={() => setLeave(null)} title="Discard changes?" danger confirm="Discard" cancel="Keep editing"
         onConfirm={() => nav.dispatch(leave)} />

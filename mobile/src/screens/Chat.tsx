@@ -115,8 +115,8 @@ export function ChatScreen() {
     } catch (e) {
       const code = (e as Error).message;
       if (code === 'AI_NOT_CONFIGURED' || code === 'AI_UNREACHABLE') {
-        add(false, msg.kind === 'text' ? `I didn't get that. Try a short one like "coffee 25k". (Smart AI is not set up yet.)` : 'Photos and voice notes need the AI setup first (see the guide).');
-      } else add(false, code === 'AI_FAILED' ? 'The AI had a problem. Please try again, or type it like "coffee 25k".' : friendlyError(e as Error));
+        add(false, msg.kind === 'text' ? 'Try like "coffee 25k".' : 'Photos and voice need AI setup first.');
+      } else add(false, code === 'AI_FAILED' ? 'AI error. Try "coffee 25k".' : friendlyError(e as Error));
     }
     setStage(pending.current?.stage ?? null);
     working.current = false; setBusy(false);
@@ -261,7 +261,7 @@ export function ChatScreen() {
       ) : (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, padding: 8, backgroundColor: C.card }}>
           <IconButton icon="attach" label="Attach receipt" disabled={busy} onPress={() => setAttaching(true)} />
-          <TextInput value={text} onChangeText={setText} onSubmitEditing={() => sendText()} placeholder="coffee 25k" placeholderTextColor={C.muted}
+          <TextInput value={text} onChangeText={setText} onSubmitEditing={() => sendText()} placeholder="e.g. coffee 25k" placeholderTextColor={C.placeholder}
             accessibilityLabel="Message" returnKeyType="send"
             style={{ flex: 1, minWidth: 0, minHeight: 48, borderRadius: 14, backgroundColor: C.surface, paddingHorizontal: 14, color: C.text, fontSize: 15 }} />
           {text.trim() ? <IconButton icon="send" label="Send" color={C.primary} disabled={busy} onPress={() => sendText()} />

@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useRef, useState } from 'react';
 import { KeyboardAvoidingView, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -49,6 +50,7 @@ type Errors = { name?: string; email?: string; password?: string; form?: string 
 
 export function AuthScreen() {
   const [register, setRegister] = useState(false);
+  const [forgot, setForgot] = useState(false);
   const [name, setName] = useState('');
   const [theme, setTheme] = useState<ThemeName>('pink');
   const [email, setEmail] = useState('');
@@ -59,6 +61,19 @@ export function AuthScreen() {
   const [info, setInfo] = useState('');
   const emailRef = useRef<InputRef>(null);
   const passwordRef = useRef<InputRef>(null);
+
+  async function sendReset() {
+    setInfo('');
+    if (!email.includes('@')) return setErrors({ email: 'That email is not valid.' });
+    setErrors({}); setBusy(true);
+    const address = email.trim().toLowerCase();
+    // Dicatat di HP: link reset hanya diterima jika memang diminta dari sini.
+    await AsyncStorage.setItem('reset', JSON.stringify({ email: address, at: Date.now() }));
+    const { error } = await supabase.auth.resetPasswordForEmail(address, { redirectTo: 'datingbudget://reset' });
+    setBusy(false);
+    if (error) setErrors({ form: friendlyError(error) });
+    else setInfo('Check your email, then open the link on this phone.');
+  }
 
   async function submit() {
     setInfo('');
@@ -83,16 +98,16 @@ export function AuthScreen() {
         <ScrollView contentContainerStyle={[s.screen, { flexGrow: 1, justifyContent: 'center' }]} keyboardShouldPersistTaps="handled">
           <View style={{ alignItems: 'center', gap: 4 }}>
             <CoupleArt size={160} />
-            <Text style={s.h1}>{register ? 'Create account' : 'Welcome'}</Text>
+            <Text style={s.h1}>{forgot ? 'Reset password' : register ? 'Create account' : 'Welcome'}</Text>
           </View>
           <Card style={{ gap: 12 }}>
             {register && <TextField label="Nickname" value={name} onChangeText={setName} maxLength={60} error={errors.name}
               autoComplete="given-name" returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => emailRef.current?.focus()} />}
             <TextField ref={emailRef} label="Email" value={email} onChangeText={setEmail} autoCapitalize="none" autoCorrect={false} keyboardType="email-address"
-              autoComplete="email" error={errors.email} returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => passwordRef.current?.focus()} />
-            <TextField ref={passwordRef} label="Password" value={password} onChangeText={setPassword} secureTextEntry={!visible} autoCapitalize="none"
+              autoComplete="email" error={errors.email} returnKeyType={forgot ? 'send' : 'next'} submitBehavior="submit" onSubmitEditing={() => (forgot ? sendReset() : passwordRef.current?.focus())} />
+            {!forgot && <TextField ref={passwordRef} label="Password" value={password} onChangeText={setPassword} secureTextEntry={!visible} autoCapitalize="none"
               autoComplete={register ? 'new-password' : 'current-password'} error={errors.password} returnKeyType="go" onSubmitEditing={submit}
-              right={<IconButton icon={visible ? 'eye-off-outline' : 'eye-outline'} label={visible ? 'Hide password' : 'Show password'} onPress={() => setVisible(!visible)} />} />
+              right={<IconButton icon={visible ? 'eye-off-outline' : 'eye-outline'} label={visible ? 'Hide password' : 'Show password'} onPress={() => setVisible(!visible)} />} />}
             {register && (
               <View style={{ gap: 8 }}>
                 <Text style={s.label}>Theme color (optional)</Text>
@@ -101,8 +116,10 @@ export function AuthScreen() {
             )}
             <ErrorText>{errors.form}</ErrorText>
             {!!info && <Text style={{ color: C.accentText }}><Ionicons name="mail-outline" size={14} /> {info}</Text>}
-            <Button title={register ? 'Sign up' : 'Sign in'} onPress={submit} busy={busy} />
-            <Button kind="text" title={register ? 'I already have an account' : 'Create a new account'} onPress={() => { setRegister(!register); setErrors({}); }} />
+            <Button title={forgot ? 'Send reset link' : register ? 'Sign up' : 'Sign in'} onPress={forgot ? sendReset : submit} busy={busy} />
+            {!register && !forgot && <Button kind="text" title="Forgot password?" onPress={() => { setForgot(true); setErrors({}); setInfo(''); }} />}
+            <Button kind="text" title={forgot ? 'Back to sign in' : register ? 'I already have an account' : 'Create a new account'}
+              onPress={() => { if (forgot) setForgot(false); else setRegister(!register); setErrors({}); setInfo(''); }} />
           </Card>
         </ScrollView>
       </KeyboardAvoidingView>

@@ -1,4 +1,5 @@
 import { useNavigation } from '@react-navigation/native';
+import { File, Paths } from 'expo-file-system';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import React, { useLayoutEffect, useRef, useState } from 'react';
@@ -6,14 +7,15 @@ import { RefreshControl, ScrollView, Text, View } from 'react-native';
 import { Donut, LineChart, SplitBar } from '../components/charts';
 import { OptionSheet, PickerRow } from '../components/sheet';
 import { useToast } from '../components/snackbar';
-import { Card, EmptyState, ErrorState, IconButton, IconCircle, PressableScale, ProgressBar, SegmentedControl, Skeleton, Switcher, s } from '../components/ui';
+import { Card, EmptyState, ErrorState, Hero, IconButton, IconCircle, PressableScale, ProgressBar, SegmentedControl, Skeleton, Switcher, personColor, s } from '../components/ui';
 import { CATEGORIES, friendlyError, type Category, type Contribution, type ExpenseType } from '../lib/data';
 import { percentChange } from '../lib/dates';
 import { fetchExpenses } from '../lib/expenses';
 import { formatRupiah } from '../lib/money';
 import { reportHtml } from '../lib/pdf';
 import { fetchPlans } from '../lib/plans';
-import { byCategory, periodRange, sum, trendBuckets, within, type Period } from '../lib/report';
+import { dateLabel, timeLabel } from '../lib/data';
+import { byCategory, periodRange, reportFileName, sum, trendBuckets, within, type Period } from '../lib/report';
 import { supabase } from '../lib/supabase';
 import { unwrap, useQuery } from '../lib/useQuery';
 import { useApp } from '../session';
@@ -23,7 +25,7 @@ const FILTERS = { all: 'All', personal: 'Personal', dating: 'Dating' } as const;
 
 export function ReportsScreen() {
   const nav = useNavigation<any>();
-  const { members } = useApp();
+  const { members, userId } = useApp();
   const toast = useToast();
   const [period, setPeriod] = useState<Period>('month');
   const [offset, setOffset] = useState(0);
@@ -67,10 +69,16 @@ export function ReportsScreen() {
   async function exportPdf() {
     if (!q.data) return;
     try {
+      const now = new Date();
+      const owner = nameOf(userId);
       const { uri } = await Print.printToFileAsync({
-        html: reportHtml({ label: range.label, items: current, categories, compare, plans, contribs, nameOf, filter: type }),
+        html: reportHtml({ owner, exportedAt: `${dateLabel(now)} ${timeLabel(now)}`, label: range.label, items: current, categories, compare, plans, contribs, nameOf, filter: type }),
       });
-      await Sharing.shareAsync(uri, { mimeType: 'application/pdf', dialogTitle: 'Save or share report' });
+      // Hasil cetak bernama acak; salin ke nama yang jelas sebelum dibagikan.
+      const named = new File(Paths.cache, reportFileName(owner, range, type, now));
+      if (named.exists) named.delete();
+      await new File(uri).copy(named);
+      await Sharing.shareAsync(named.uri, { mimeType: 'application/pdf', dialogTitle: 'Save or share report' });
     } catch (e) { toast(friendlyError(e as Error)); }
   }
   const pdf = useRef(exportPdf);
@@ -88,11 +96,11 @@ export function ReportsScreen() {
       <ErrorState message={q.error} onRetry={q.reload} />
       {!q.data ? (!q.error && <Skeleton rows={3} height={120} />) : (
         <>
-          <View style={{ alignItems: 'center' }}>
-            <Text style={s.muted}>Total spending</Text>
-            <Text numberOfLines={1} adjustsFontSizeToFit style={s.hero}>{formatRupiah(total)}</Text>
-            {change !== null && <Text style={[s.muted, change > 0 && { color: C.danger }]}>{change > 0 ? '▲' : change < 0 ? '▼' : ''} {Math.abs(change)}% vs previous {period}</Text>}
-          </View>
+          <Hero style={{ alignItems: 'center' }}>
+            <Text style={[s.muted, s.onHero]}>Total spending</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit style={[s.hero, s.onHero]}>{formatRupiah(total)}</Text>
+            {change !== null && <Text style={[s.muted, s.onHero]}>{change > 0 ? '▲' : change < 0 ? '▼' : ''} {Math.abs(change)}% vs previous {period}</Text>}
+          </Hero>
           {!current.length ? (
             <EmptyState icon="pie-chart-outline" text="No spending in this period." action="Add expense" onAction={() => nav.navigate('ExpenseForm')} />
           ) : (
@@ -129,8 +137,8 @@ export function ReportsScreen() {
             <Card style={{ gap: 12 }}>
               <Text style={s.h2}>Wallet contributions</Text>
               <SplitBar
-                left={{ label: members[0]?.name ?? 'You', color: C.chartColors[0], value: sum2(contribs, members[0]?.user_id) }}
-                right={{ label: members[1]?.name ?? 'Partner', color: C.chartColors[1], value: sum2(contribs, members[1]?.user_id) }} />
+                left={{ label: members[0]?.name ?? 'You', color: personColor(members, members[0]?.user_id ?? '').color, value: sum2(contribs, members[0]?.user_id) }}
+                right={{ label: members[1]?.name ?? 'Partner', color: personColor(members, members[1]?.user_id ?? '').color, value: sum2(contribs, members[1]?.user_id) }} />
             </Card>
           )}
         </>

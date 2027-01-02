@@ -4,6 +4,7 @@ import {
   ActivityIndicator, Animated, Appearance, Easing, Pressable, StyleSheet, Text, TextInput, View,
   type AccessibilityRole, type PressableProps, type StyleProp, type TextInputProps, type ViewStyle,
 } from 'react-native';
+import Svg, { Circle, Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { CATEGORIES, METHODS, timeLabel, type Expense, type IconName } from '../lib/data';
 import { dayTitle } from '../lib/dates';
 import { formatRupiah } from '../lib/money';
@@ -29,6 +30,45 @@ export function PressableScale({ style, onPressIn, onPressOut, children, ...prop
 
 export function Card({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
   return <View style={[s.card, style]}>{children}</View>;
+}
+
+/** Kartu berwarna (gradasi + hiasan lingkaran) untuk angka utama tiap layar. */
+export function Hero({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
+  return (
+    <View style={[s.heroCard, style]}>
+      <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 100 100">
+        <Defs>
+          <LinearGradient id="hero" x1="0" y1="0" x2="1" y2="1">
+            <Stop offset="0" stopColor={C.heroFrom} />
+            <Stop offset="1" stopColor={C.heroTo} />
+          </LinearGradient>
+        </Defs>
+        <Rect x="0" y="0" width="100" height="100" fill="url(#hero)" />
+      </Svg>
+      <Svg style={{ position: 'absolute', top: -30, right: -30 }} width={140} height={140}><Circle cx={70} cy={70} r={70} fill={C.onPrimary} opacity={0.1} /></Svg>
+      <Svg style={{ position: 'absolute', bottom: -40, left: -20 }} width={110} height={110}><Circle cx={55} cy={55} r={55} fill={C.onPrimary} opacity={0.08} /></Svg>
+      {children}
+    </View>
+  );
+}
+
+/** Judul kartu dengan ikon berwarna. */
+export function SectionTitle({ icon, title, color, right }: { icon: IconName; title: string; color?: string; right?: React.ReactNode }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+      <IconCircle icon={icon} color={color ?? C.accent} size={32} />
+      <Text style={[s.h2, { flex: 1 }]}>{title}</Text>
+      {right}
+    </View>
+  );
+}
+
+/** Warna tetap per orang; urutan user_id membuat kedua HP menampilkan warna yang sama. */
+export function personColor(members: { user_id: string }[], id: string) {
+  const index = members.map((m) => m.user_id).sort().indexOf(id);
+  if (index === 0) return { color: C.personA, soft: C.personASoft };
+  if (index === 1) return { color: C.personB, soft: C.personBSoft };
+  return { color: C.muted, soft: C.surface };
 }
 
 export type ButtonKind = 'primary' | 'secondary' | 'text' | 'danger';
@@ -71,7 +111,7 @@ export const TextField = forwardRef<InputRef, TextInputProps & {
       {!!label && <Text style={s.label}>{label}</Text>}
       <View style={[s.inputBox, focused && { borderColor: C.primary }, !!error && { borderColor: C.danger }]}>
         {icon && <Ionicons name={icon} size={20} color={C.muted} />}
-        <TextInput ref={ref} placeholderTextColor={C.muted} accessibilityLabel={label ?? props.placeholder}
+        <TextInput ref={ref} placeholderTextColor={C.placeholder} accessibilityLabel={label ?? props.placeholder}
           style={[s.input, style]} onFocus={(e) => { setFocused(true); onFocus?.(e); }} onBlur={(e) => { setFocused(false); onBlur?.(e); }} {...props} />
         {onClear && !!props.value && <IconButton icon="close-circle" label="Clear" size={18} color={C.muted} onPress={onClear} style={{ minWidth: 32 }} />}
         {right}
@@ -114,9 +154,9 @@ export function IconCircle({ icon, color, size = 40 }: { icon: IconName; color: 
   );
 }
 
-export function Avatar({ name, size = 40 }: { name: string; size?: number }) {
+export function Avatar({ name, size = 40, colors }: { name: string; size?: number; colors?: { color: string; soft: string } }) {
   return (
-    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: C.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: colors?.soft ?? C.primarySoft, borderWidth: colors ? 2 : 0, borderColor: colors?.color, alignItems: 'center', justifyContent: 'center' }}>
       <Text maxFontSizeMultiplier={1} style={{ color: C.text, fontWeight: '800', fontSize: size * 0.4 }}>{(name.trim()[0] ?? '?').toUpperCase()}</Text>
     </View>
   );
@@ -215,12 +255,12 @@ export const ErrorText = ({ children }: { children?: string | null }) =>
   children ? <Text style={{ color: C.danger, fontSize: 13 }}>{children}</Text> : null;
 
 /** < Judul >, judul di tengah. */
-export function Switcher({ title, onPrevious, onNext }: { title: string; onPrevious: () => void; onNext: () => void }) {
+export function Switcher({ title, onPrevious, onNext, color }: { title: string; onPrevious: () => void; onNext: () => void; color?: string }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-      <IconButton icon="chevron-back" label="Previous" onPress={onPrevious} />
-      <Text numberOfLines={1} style={[s.h2, { flex: 1, textAlign: 'center' }]}>{title}</Text>
-      <IconButton icon="chevron-forward" label="Next" onPress={onNext} />
+      <IconButton icon="chevron-back" label="Previous" color={color} onPress={onPrevious} />
+      <Text numberOfLines={1} style={[s.h2, { flex: 1, textAlign: 'center' }, color ? { color } : null]}>{title}</Text>
+      <IconButton icon="chevron-forward" label="Next" color={color} onPress={onNext} />
     </View>
   );
 }
@@ -237,6 +277,8 @@ export function Fab({ label, onPress }: { label: string; onPress: () => void }) 
 const makeStyles = () => StyleSheet.create({
   screen: { padding: 16, gap: 16, paddingBottom: 32 },
   card: { backgroundColor: C.card, borderRadius: 16, padding: 16, gap: 8, borderWidth: 1, borderColor: C.border },
+  heroCard: { borderRadius: 24, padding: 16, gap: 4, overflow: 'hidden', backgroundColor: C.heroFrom },
+  onHero: { color: C.onPrimary },
   floating: { shadowColor: C.shadow, shadowOpacity: 0.2, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 6 },
   button: { flexDirection: 'row', gap: 8, borderRadius: 14, minHeight: 48, paddingHorizontal: 16, paddingVertical: 8, alignItems: 'center', justifyContent: 'center' },
   iconButton: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },

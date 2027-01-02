@@ -24,7 +24,7 @@ const CATEGORY: Record<string, string> = {
   food_beverage: 'Food & Beverage', transportation: 'Transportation', shopping: 'Shopping',
   entertainment: 'Entertainment', dating: 'Dating', others: 'Others',
 };
-export const HELP = 'Tell me what you spent, e.g. "coffee 25k" or "bensin 50rb". You can also send a receipt photo or a voice note. Ask "today" to see your total.';
+export const HELP = 'Type what you spent, like "coffee 25k".';
 
 export async function handleMessage(msg: Incoming, deps: Deps): Promise<string> {
   const text = msg.text?.trim() ?? '';
@@ -32,7 +32,7 @@ export async function handleMessage(msg: Incoming, deps: Deps): Promise<string> 
   if (pending && msg.kind === 'text') {
     if (/^(no|cancel|batal|tidak|gak)$/i.test(text)) {
       deps.pending.current = null;
-      return 'Okay, nothing was saved.';
+      return 'Canceled.';
     }
     if (pending.stage === 'confirm' && /^(y|yes|ya+|iya+|ok|oke|sip|boleh)[.!]*$/i.test(text)) {
       const draft = pending.draft as Draft;
@@ -53,7 +53,7 @@ export async function handleMessage(msg: Incoming, deps: Deps): Promise<string> 
       }
       // Masih angka yang meragukan: simpan draf dan tanya lagi.
       if (/^(rp\.?\s*)?\d[\d.,]*(\s*[a-z]+)?$/.test(reply))
-        return `"${text}" is unclear. Reply like 50k or 50000, or "cancel".`;
+        return `Not clear. Try 50k or 50000.`;
     }
   }
   deps.pending.current = null; // pesan baru menggantikan draf lama
@@ -62,14 +62,14 @@ export async function handleMessage(msg: Incoming, deps: Deps): Promise<string> 
     const parsed = parseExpenseText(text);
     if (parsed.kind === 'query') {
       const t = await deps.spent(parsed.range);
-      return `${parsed.range === 'today' ? 'Today' : 'This month'} you spent ${formatRupiah(t.personal + t.dating)} (personal ${formatRupiah(t.personal)}, dating ${formatRupiah(t.dating)}).`;
+      return `${parsed.range === 'today' ? 'Today' : 'This month'}: ${formatRupiah(t.personal + t.dating)}\nPersonal ${formatRupiah(t.personal)} · Dating ${formatRupiah(t.dating)}`;
     }
     if (parsed.kind === 'expense') return consider(parsed.draft);
     if (parsed.kind === 'need_amount') return askAmount(parsed.draft);
   }
 
   const r = await deps.ai(msg);
-  if (!r.is_expense) return msg.kind === 'image' ? "I couldn't read that receipt. Try a clearer photo." : HELP;
+  if (!r.is_expense) return msg.kind === 'image' ? "Can't read it. Try a clearer photo." : HELP;
 
   const base = {
     name: (r.name ?? 'Expense').slice(0, 120),
@@ -85,7 +85,7 @@ export async function handleMessage(msg: Incoming, deps: Deps): Promise<string> 
     const items = r.items ?? [];
     const computed = items.reduce((a, i) => a + i.price, 0) + (r.tax ?? 0) + (r.service ?? 0) - (r.discount ?? 0);
     if (!items.length || Math.abs(computed - total) > total * 0.01) {
-      return confirm(draft, `I read ${base.name}, total ${formatRupiah(total)}, but the items don't add up. Save it? Reply yes or no.`);
+      return confirm(draft, `${base.name} ${formatRupiah(total)}, but items don't add up. Save?`);
     }
     return consider(draft, '\n' + items.slice(0, 8).map((i) => `• ${i.name}: ${formatRupiah(i.price)}`).join('\n'));
   }
@@ -98,16 +98,16 @@ export async function handleMessage(msg: Incoming, deps: Deps): Promise<string> 
 
   function askAmount(draft: Partial<Draft>) {
     deps.pending.current = { stage: 'amount', draft };
-    return `How much was "${draft.name}"? Reply like 50k, or "cancel".`;
+    return `How much was "${draft.name}"?`;
   }
   function confirm(draft: Draft, question: string) {
     deps.pending.current = { stage: 'confirm', draft };
     return question;
   }
   async function consider(draft: Draft, extra = ''): Promise<string> {
-    if (draft.type === 'dating' && !deps.coupled) return confirm(draft, "You haven't connected a partner. Save it as Personal? Reply yes or no.");
+    if (draft.type === 'dating' && !deps.coupled) return confirm(draft, 'No partner yet. Save as Personal?');
     if (await deps.hasRecent(draft.name, draft.amount)) {
-      return confirm(draft, `You just saved "${draft.name}" ${formatRupiah(draft.amount)}. Save it again? Reply yes or no.`);
+      return confirm(draft, `Already saved "${draft.name}" ${formatRupiah(draft.amount)}. Save again?`);
     }
     return (await commit(draft)) + extra;
   }

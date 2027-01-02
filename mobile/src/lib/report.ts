@@ -32,7 +32,7 @@ export function trendBuckets(period: Period, range: Range): { label: string; sta
   }
   const first = period === 'day' ? day(range.start, -6) : range.start;
   const out: { label: string; start: Date; end: Date }[] = [];
-  for (let d = first; d < range.end; d = day(d, 1)) out.push({ label: String(d.getDate()), start: d, end: day(d, 1) });
+  for (let d = first; d < range.end; d = day(d, 1)) out.push({ label: short(d), start: d, end: day(d, 1) });
   return out;
 }
 
@@ -48,4 +48,15 @@ export function byCategory(items: Item[]): { category: string; total: number }[]
   const totals = new Map<string, number>();
   for (const e of items) totals.set(e.category, (totals.get(e.category) ?? 0) + e.amount);
   return [...totals].map(([category, total]) => ({ category, total })).sort((a, b) => b.total - a.total);
+}
+
+/** Nama file PDF yang langsung bisa dipakai: nama, rentang tanggal, filter, dan waktu ekspor. */
+export function reportFileName(name: string, range: Range, filter: string, now = new Date()): string {
+  const two = (n: number) => String(n).padStart(2, '0');
+  const iso = (d: Date) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+  const who = name.normalize('NFKD').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30) || 'User';
+  const last = day(range.end, -1);
+  const period = iso(range.start) === iso(last) ? iso(range.start) : `${iso(range.start)}_to_${iso(last)}`;
+  const kind = filter[0].toUpperCase() + filter.slice(1);
+  return `DatingBudget_${who}_${period}_${kind}_exported_${iso(now)}_${two(now.getHours())}${two(now.getMinutes())}.pdf`;
 }

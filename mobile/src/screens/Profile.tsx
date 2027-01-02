@@ -2,7 +2,7 @@ import { useNavigation } from '@react-navigation/native';
 import React, { useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { ConfirmSheet } from '../components/sheet';
-import { Avatar, Card, ListRow, s } from '../components/ui';
+import { Avatar, Card, Hero, ListRow, personColor, s } from '../components/ui';
 import { clearNotifications } from '../lib/notify';
 import { supabase } from '../lib/supabase';
 import { useApp } from '../session';
@@ -19,11 +19,11 @@ export function ProfileScreen() {
 
   return (
     <ScrollView contentContainerStyle={s.screen}>
-      <View style={{ alignItems: 'center', gap: 4 }}>
-        <Avatar name={me?.name ?? '?'} size={72} />
-        <Text style={s.h1}>{me?.name}</Text>
-        <Text style={s.muted}>{session?.user.email}</Text>
-      </View>
+      <Hero style={{ alignItems: 'center' }}>
+        <Avatar name={me?.name ?? '?'} size={72} colors={coupleId ? personColor(members, userId) : undefined} />
+        <Text style={[s.h1, s.onHero]}>{me?.name}</Text>
+        <Text style={[s.muted, s.onHero]}>{session?.user.email}</Text>
+      </Hero>
       <Card style={{ gap: 0 }}>
         <ListRow icon="person-outline" title="Account" subtitle="Change your nickname" right={chevron} onPress={() => nav.navigate('Account')} />
         <ListRow icon="people-outline" title="Partner" subtitle={partner ? `Connected with ${partner.name}` : coupleId ? 'Waiting for your partner' : 'Not connected'} right={chevron} onPress={() => nav.navigate('Partner')} />

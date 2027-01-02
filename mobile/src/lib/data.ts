@@ -47,6 +47,10 @@ export const timeLabel = (d: Date) => `${String(d.getHours()).padStart(2, '0')}.
 
 const MESSAGES: [string, string][] = [
   ['Invalid login credentials', 'Wrong email or password.'],
+  ['Email address not authorized', 'This email can\'t receive messages yet. Email sending needs setup (see the guide).'],
+  ['rate limit', 'Too many emails. Try again in an hour.'],
+  ['NO_PARTNER', 'You have no partner to disconnect from.'],
+  ['leave_couple', 'Run 0008_disconnect_partner.sql in Supabase first.'],
   ['Email not confirmed', 'Email not confirmed. Check your inbox.'],
   ['User already registered', 'This email is already registered.'],
   ['INVALID_CODE', 'Couple Code not found.'],

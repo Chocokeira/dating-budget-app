@@ -6,8 +6,9 @@ import { AmountSheet } from '../components/amount';
 import { haptic } from '../components/motion';
 import { ConfirmSheet } from '../components/sheet';
 import { useToast } from '../components/snackbar';
-import { Avatar, Button, Card, EmptyState, ErrorState, ListRow, ProgressBar, Skeleton, s } from '../components/ui';
-import { dateLabel, friendlyError, monthLabel, type Contribution } from '../lib/data';
+import { Avatar, Button, Card, EmptyState, ErrorState, Hero, IconButton, ListRow, ProgressBar, SectionTitle, Skeleton, personColor, s } from '../components/ui';
+import { dateLabel, friendlyError, monthLabel, monthRange, type Contribution, type Expense } from '../lib/data';
+import { fetchExpenses } from '../lib/expenses';
 import { formatRupiah } from '../lib/money';
 import { supabase } from '../lib/supabase';
 import { unwrap, useQuery } from '../lib/useQuery';
@@ -23,11 +24,14 @@ export function WalletScreen() {
   const [requestId, setRequestId] = useState(() => Crypto.randomUUID());
 
   const q = useQuery(`wallet:${coupleId}`, async () => {
-    const [w, h] = await Promise.all([
+    const month = monthRange(0);
+    const [w, h, spent] = await Promise.all([
       supabase.from('wallet_balances').select('total_in, total_out, balance'),
       supabase.from('wallet_contributions').select('*').order('contributed_at', { ascending: false }).limit(200),
+      fetchExpenses(month.start, month.end),
     ]);
-    return { totals: unwrap(w)[0] ?? { total_in: 0, total_out: 0, balance: 0 }, history: unwrap(h) as Contribution[] };
+    const dating: Expense[] = spent.filter((e) => e.type === 'dating');
+    return { totals: unwrap(w)[0] ?? { total_in: 0, total_out: 0, balance: 0 }, history: unwrap(h) as Contribution[], dating };
   });
 
   if (!coupleId) {
@@ -40,8 +44,11 @@ export function WalletScreen() {
 
   const history = q.data?.history ?? [];
   const totals = q.data?.totals;
-  const now = new Date();
-  const sameMonth = (c: Contribution) => { const d = new Date(c.contributed_at); return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear(); };
+  const dating = q.data?.dating ?? [];
+  const spentTotal = dating.reduce((a, e) => a + e.amount, 0);
+  const month = monthRange(0);
+  const myTopUps = history.filter((c) => c.user_id === userId && new Date(c.contributed_at) >= month.start && new Date(c.contributed_at) < month.end)
+    .reduce((a, c) => a + c.amount, 0);
   const nameOf = (id: string) => members.find((m) => m.user_id === id)?.name ?? 'Partner';
   const months = [...new Set(history.map((c) => monthLabel(new Date(c.contributed_at))))];
   const myTarget = members.find((m) => m.user_id === userId)?.monthly_target ?? 0;
@@ -68,42 +75,70 @@ export function WalletScreen() {
       <ErrorState message={q.error} onRetry={q.reload} />
       {!totals ? (!q.error && <Skeleton rows={3} height={96} />) : (
         <>
-          <Card style={{ backgroundColor: negative ? C.primarySoft : C.accentSoft, borderColor: negative ? C.danger : C.border, alignItems: 'center' }}>
-            <Text style={s.muted}>Virtual budget · not real money</Text>
-            <Text numberOfLines={1} adjustsFontSizeToFit style={[s.hero, negative && { color: C.danger }]}>{formatRupiah(totals.balance)}</Text>
-            <Text style={[s.muted, s.number]}>In {formatRupiah(totals.total_in)} · Spent {formatRupiah(totals.total_out)}</Text>
-          </Card>
+          <Hero style={{ alignItems: 'center' }}>
+            <Text style={[s.muted, s.onHero]}>Virtual budget · not real money</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit style={[s.hero, s.onHero]}>{formatRupiah(totals.balance)}</Text>
+            <Text style={[s.muted, s.number, s.onHero]}>In {formatRupiah(totals.total_in)} · Spent {formatRupiah(totals.total_out)}</Text>
+            {negative && <Text style={[s.muted, s.onHero, { fontWeight: '800' }]}>Balance is below zero</Text>}
+          </Hero>
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <Button title="Add funds" icon="add" onPress={() => setSheet('topup')} style={{ flex: 1 }} />
             <Button kind="secondary" title="My monthly target" onPress={() => setSheet('target')} style={{ flex: 1 }} />
           </View>
-          <Card style={{ gap: 16 }}>
-            <Text style={s.h2}>This month's contributions</Text>
+          {myTarget > 0 && (
+            <Card>
+              <Text style={s.muted}>My top-ups this month</Text>
+              <ProgressBar actual={myTopUps} planned={myTarget} color={C.success} />
+            </Card>
+          )}
+          <Card style={{ gap: 12 }}>
+            <SectionTitle icon="cash-outline" title="Who paid this month" />
+            <Text style={[s.muted, s.number]}>Dating spending {formatRupiah(spentTotal)}</Text>
             {members.map((m) => {
-              const paid = history.filter((c) => c.user_id === m.user_id && sameMonth(c)).reduce((a, c) => a + c.amount, 0);
+              const paid = dating.filter((e) => e.paid_by === m.user_id).reduce((a, e) => a + e.amount, 0);
+              const person = personColor(members, m.user_id);
               return (
                 <View key={m.user_id} style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
-                  <Avatar name={m.name} />
+                  <Avatar name={m.name} colors={person} />
                   <View style={{ flex: 1, gap: 4 }}>
-                    <Text style={[s.body, { fontWeight: '600' }]}>{m.name}</Text>
-                    {m.monthly_target > 0 && <ProgressBar actual={paid} planned={m.monthly_target} color={C.success} caption={false} />}
-                    <Text style={[s.muted, s.number]}>{m.monthly_target ? `${formatRupiah(paid)} of ${formatRupiah(m.monthly_target)}` : `${formatRupiah(paid)} · no target yet`}</Text>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
+                      <Text numberOfLines={1} style={[s.body, { color: person.color, fontWeight: '700', flexShrink: 1 }]}>{m.name}{m.user_id === userId ? ' (You)' : ''}</Text>
+                      <Text style={[s.body, s.number, { fontWeight: '700' }]}>{formatRupiah(paid)}</Text>
+                    </View>
+                    <View style={s.track}><View style={{ height: 8, borderRadius: 4, backgroundColor: person.color, width: `${spentTotal ? (paid / spentTotal) * 100 : 0}%` }} /></View>
                   </View>
                 </View>
               );
             })}
+            {dating.slice(0, 5).map((e) => {
+              const person = personColor(members, e.paid_by);
+              return (
+                <View key={e.id} style={{ borderLeftWidth: 4, borderLeftColor: person.color, paddingLeft: 8 }}>
+                  <ListRow title={e.name} subtitle={`${nameOf(e.paid_by)} paid · ${dateLabel(new Date(e.spent_at))}`}
+                    value={formatRupiah(e.amount)} onPress={() => nav.navigate('ExpenseForm', { expense: e })} />
+                </View>
+              );
+            })}
+            {!dating.length && <Text style={s.muted}>No dating expenses this month.</Text>}
           </Card>
           {!history.length && <EmptyState icon="cash-outline" text="No contributions yet." />}
           {months.map((month) => (
             <Card key={month}>
-              <Text style={s.h2}>{month}</Text>
-              {history.filter((c) => monthLabel(new Date(c.contributed_at)) === month).map((c) => (
-                <ListRow key={c.id} left={<Avatar name={nameOf(c.user_id)} />} title={nameOf(c.user_id)} subtitle={dateLabel(new Date(c.contributed_at))}
-                  value={formatRupiah(c.amount)} onLongPress={c.user_id === userId ? () => { haptic.tap(); setRemoving(c); } : undefined} />
-              ))}
+              <SectionTitle icon="wallet-outline" title={`Top-ups · ${month}`} />
+              {history.filter((c) => monthLabel(new Date(c.contributed_at)) === month).map((c) => {
+                const person = personColor(members, c.user_id);
+                const mine = c.user_id === userId;
+                return (
+                  // Garis warna menandai pemiliknya; tombol hapus hanya ada di setoran sendiri.
+                  <View key={c.id} style={{ borderLeftWidth: 4, borderLeftColor: person.color, borderRadius: 8, paddingLeft: 8, marginTop: 4, backgroundColor: mine ? person.soft : 'transparent' }}>
+                    <ListRow left={<Avatar name={nameOf(c.user_id)} colors={person} />} title={mine ? 'You' : nameOf(c.user_id)}
+                      subtitle={dateLabel(new Date(c.contributed_at))} value={formatRupiah(c.amount)}
+                      right={mine ? <IconButton icon="trash-outline" size={18} label={`Delete my top-up of ${formatRupiah(c.amount)}`} onPress={() => { haptic.tap(); setRemoving(c); }} /> : <View style={{ width: 48 }} />} />
+                  </View>
+                );
+              })}
             </Card>
           ))}
-          {history.length > 0 && <Text style={[s.muted, { textAlign: 'center' }]}>Press and hold your own contribution to delete it.</Text>}
         </>
       )}
       <AmountSheet visible={sheet === 'topup'} onClose={() => setSheet(null)} title="Add funds" initial={0} onSave={topUp} />

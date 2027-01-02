@@ -29,6 +29,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
   const userId = session?.user.id ?? '';
+  // Nama panggilan untuk pasangan: hanya terlihat oleh pemiliknya.
+  const nickname = (session?.user.user_metadata?.partner_nickname as string | undefined)?.trim();
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => { setSession(data.session); setAuthReady(true); });
@@ -91,9 +93,11 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     if (userId && version > 1) scheduleDateReminders().catch(() => {});
   }, [userId, version]);
 
+  const members = nickname ? couple.members.map((m) => (m.user_id === userId ? m : { ...m, name: nickname })) : couple.members;
+
   const loading = !authReady || (!!userId && loadedFor !== userId);
   return (
-    <Ctx.Provider value={{ session, loading, userId, coupleId: couple.id, coupleCode: couple.code, members: couple.members, goals: { savings: couple.savings ?? 0, datingLimit: couple.datingLimit ?? 0 }, error, version, refresh, bump }}>
+    <Ctx.Provider value={{ session, loading, userId, coupleId: couple.id, coupleCode: couple.code, members, goals: { savings: couple.savings ?? 0, datingLimit: couple.datingLimit ?? 0 }, error, version, refresh, bump }}>
       {children}
     </Ctx.Provider>
   );

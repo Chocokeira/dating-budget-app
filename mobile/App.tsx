@@ -8,9 +8,12 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthScreen, Onboarding } from './src/screens/Auth';
+import { NewPasswordScreen } from './src/screens/Reset';
+import { parseResetLink } from './src/lib/reset';
+import { supabase } from './src/lib/supabase';
 import { ExpenseFormScreen } from './src/screens/ExpenseForm';
 import { HomeScreen } from './src/screens/Home';
-import { SnackbarProvider } from './src/components/snackbar';
+import { SnackbarProvider, useToast } from './src/components/snackbar';
 import { applyTheme } from './src/components/ui';
 import { AccountScreen } from './src/screens/Account';
 import { AppearanceScreen } from './src/screens/Appearance';
@@ -73,9 +76,40 @@ function useInviteCode() {
   return [code, () => setCode('')] as const;
 }
 
+/** Menangkap link reset password dari email. */
+function useRecovery() {
+  const [recovery, setRecovery] = useState(false);
+  const toast = useToast();
+  useEffect(() => {
+    const read = async (url: string | null | undefined) => {
+      const link = url ? parseResetLink(url) : null;
+      if (!link) return;
+      // Tolak link yang tidak diminta dari HP ini (kurang dari 1 jam) atau saat sudah masuk,
+      // supaya link buatan orang lain tidak bisa memasukkan pengguna ke akun asing.
+      const asked = JSON.parse((await AsyncStorage.getItem('reset')) ?? 'null') as { email: string; at: number } | null;
+      const { data } = await supabase.auth.getSession();
+      if (data.session || !asked || Date.now() - asked.at > 3600000) return;
+      if ('error' in link) return toast(link.error);
+      setRecovery(true);
+      const result = await supabase.auth.setSession({ access_token: link.access, refresh_token: link.refresh });
+      if (result.error || result.data.user?.email?.toLowerCase() !== asked.email) {
+        setRecovery(false);
+        if (!result.error) await supabase.auth.signOut();
+        return toast('That reset link is not valid.');
+      }
+      await AsyncStorage.removeItem('reset');
+    };
+    Linking.getInitialURL().then(read).catch(() => {});
+    const sub = Linking.addEventListener('url', (e) => { read(e.url).catch(() => {}); });
+    return () => sub.remove();
+  }, []);
+  return [recovery, () => setRecovery(false)] as const;
+}
+
 function Root() {
   const { session, loading, members } = useApp();
   const [invite, clearInvite] = useInviteCode();
+  const [recovery, endRecovery] = useRecovery();
   const navState = useRef<any>(undefined); // posisi layar dipertahankan saat tema berganti
   const themeName = themeFor(session?.user.user_metadata);
   applyTheme(themeName);
@@ -83,6 +117,7 @@ function Root() {
   const [seen, setSeen] = useState<boolean | null>(null);
   useEffect(() => { AsyncStorage.getItem('onboarded').then((v) => setSeen(v === '1'), () => setSeen(false)); }, []);
 
+  if (recovery && session) return <NewPasswordScreen onDone={endRecovery} />;
   if (loading || seen === null) return <View style={{ flex: 1, justifyContent: 'center', backgroundColor: C.bg }}><ActivityIndicator color={C.primary} size="large" /></View>;
   if (!session) {
     navState.current = undefined;

@@ -18,7 +18,8 @@ const PAIRS: [keyof Palette, keyof Palette][] = [
   ['muted', 'bg'], ['muted', 'card'], ['muted', 'surface'], ['muted', 'accentSoft'], ['muted', 'primarySoft'],
   ['accentText', 'bg'], ['accentText', 'card'], ['accentText', 'accentSoft'],
   ['danger', 'bg'], ['danger', 'card'], ['danger', 'primarySoft'],
-  ['onPrimary', 'primary'],
+  ['onPrimary', 'primary'], ['onPrimary', 'heroFrom'], ['onPrimary', 'heroTo'],
+  ['personA', 'card'], ['personB', 'card'], ['text', 'personASoft'], ['text', 'personBSoft'],
 ];
 
 test('kontras teks minimal 4.5:1 di semua tema', () => {
