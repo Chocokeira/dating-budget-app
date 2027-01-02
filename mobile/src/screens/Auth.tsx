@@ -3,8 +3,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useRef, useState } from 'react';
 import { KeyboardAvoidingView, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { CoupleArt } from '../components/art';
-import { Button, Card, ErrorText, Hero, IconButton, IconCircle, TextField, s, type InputRef } from '../components/ui';
+import { BrandHeader } from '../components/brand';
+import { BrandArt } from '../components/art';
+import { Button, Card, ErrorText, Hero, IconButton, TextField, s, type InputRef } from '../components/ui';
 import { GenderPicker } from './Gender';
 import { friendlyError, type Gender, type IconName } from '../lib/data';
 import { supabase } from '../lib/supabase';
@@ -31,7 +32,9 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
         onScroll={(e) => setPage(Math.round(e.nativeEvent.contentOffset.x / width))}>
         {SLIDES.map(([icon, title, body]) => (
           <View key={title} style={{ width, padding: 24, justifyContent: 'center', alignItems: 'center', gap: 16 }}>
-            {icon ? <IconCircle icon={icon} color={C.primary} size={160} /> : <CoupleArt size={260} />}
+            <Hero style={{ alignSelf: 'stretch', height: 240, alignItems: 'center', justifyContent: 'center' }}>
+              {icon ? <View><Ionicons name={icon} size={96} color={C.peach} /></View> : <BrandArt size={270} />}
+            </Hero>
             <Text style={[s.h1, { textAlign: 'center' }]}>{title}</Text>
             <Text style={[s.body, { color: C.muted, textAlign: 'center' }]}>{body}</Text>
           </View>
@@ -99,11 +102,7 @@ export function AuthScreen() {
     <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={[s.screen, { flexGrow: 1, justifyContent: 'center' }]} keyboardShouldPersistTaps="handled">
-          <Hero style={{ alignItems: 'center' }}>
-            <CoupleArt size={150} />
-            <Text style={[s.hero, s.onHero, { fontSize: 28 }]}>Dating Budget</Text>
-            <Text style={[s.body, s.onHero]}>{forgot ? 'Reset password' : register ? 'Create account' : 'Welcome back'}</Text>
-          </Hero>
+          <BrandHeader subtitle={forgot ? 'Reset password' : register ? 'Create account' : 'Welcome back'} />
           <Card style={{ gap: 12 }}>
             {register && <TextField label="Nickname" icon="person-outline" value={name} onChangeText={setName} maxLength={60} error={errors.name}
               autoComplete="given-name" returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => emailRef.current?.focus()} />}

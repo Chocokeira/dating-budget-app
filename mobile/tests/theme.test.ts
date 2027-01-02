@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { THEMES, themeFor, type Palette } from '../src/theme.ts';
+import { BRAND, THEMES, themeFor, type Palette } from '../src/theme.ts';
 
 const lum = (hex: string) => {
   const [r, g, b] = [1, 3, 5].map((i) => {
@@ -24,7 +24,7 @@ const PAIRS: [keyof Palette, keyof Palette][] = [
 
 test('kontras teks minimal 4.5:1 di semua tema', () => {
   const low: string[] = [];
-  for (const [name, theme] of Object.entries(THEMES)) {
+  for (const [name, theme] of Object.entries({ ...THEMES, brand: BRAND })) {
     for (const [fg, bg] of PAIRS) {
       const ratio = contrast(theme[fg] as string, theme[bg] as string);
       if (ratio < 4.5) low.push(`${name}: ${fg} on ${bg} = ${ratio.toFixed(2)}`);

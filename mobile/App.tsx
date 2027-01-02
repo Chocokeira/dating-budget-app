@@ -121,7 +121,8 @@ function Root() {
   const [recovery, endRecovery] = useRecovery();
   const navState = useRef<any>(undefined); // posisi layar dipertahankan saat tema berganti
   const themeName = themeFor(session?.user.user_metadata);
-  applyTheme(themeName);
+  // Sebelum masuk (dan saat mengganti password) dipakai warna netral.
+  applyTheme(!session || recovery ? 'brand' : themeName);
   const theme = { ...DefaultTheme, dark: C.dark, colors: { ...DefaultTheme.colors, background: C.bg, card: C.card, text: C.text, primary: C.primary, border: C.border } };
   const [seen, setSeen] = useState<boolean | null>(null);
   useEffect(() => { AsyncStorage.getItem('onboarded').then((v) => setSeen(v === '1'), () => setSeen(false)); }, []);

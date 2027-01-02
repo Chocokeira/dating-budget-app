@@ -1,6 +1,6 @@
 // Logika murni halaman Places, supaya bisa diuji.
 export type PlaceCategory = { id: string; name: string; position: number };
-export type Place = { id: string; category_id: string; name: string; rating: number | null; position: number; created_at: string };
+export type Place = { id: string; category_id: string; name: string; rating: number | null; note?: string | null; position: number; created_at: string };
 export type Status = 'all' | 'visited' | 'new';
 
 /** Punya rating = sudah dikunjungi. */
@@ -16,5 +16,11 @@ export function filterPlaces(list: Place[], f: { category: string | null; status
 
 export const ratingText = (n: number) => String(Math.round(n * 10) / 10);
 
-/** Gabungkan angka bulat dan angka di belakang koma; 10 tidak boleh berkoma. */
-export const combineRating = (whole: number, tenth: number) => (whole >= 10 ? 10 : Math.round(whole * 10 + tenth) / 10);
+/** Isi kolom rating: '' = belum dikunjungi (null); 1 sampai 10 dengan titik atau koma; selain itu undefined. */
+export function parseRating(text: string): number | null | undefined {
+  const value = text.trim().replace(',', '.');
+  if (!value) return null;
+  if (!/^\d{1,2}(\.\d?)?$/.test(value)) return undefined;
+  const n = Number(value);
+  return n >= 1 && n <= 10 ? n : undefined;
+}

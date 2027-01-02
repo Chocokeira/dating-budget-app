@@ -65,6 +65,7 @@ const MESSAGES: [string, string][] = [
   ['ALREADY_IN_COUPLE', 'Your account is already connected.'],
   ['ONLY_CREATOR_CAN_CHANGE_TYPE', 'Only the person who recorded it can change the type.'],
   ['Network request failed', 'No internet connection.'],
+  ["'note' column", 'Run the 0010 file in Supabase to save notes.'],
   ['schema cache', 'Database is not set up. Run the SQL files in Supabase.'],
 ];
 export function friendlyError(e: { message?: string } | null | undefined): string {

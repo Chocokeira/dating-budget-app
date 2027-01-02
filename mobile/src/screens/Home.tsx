@@ -67,16 +67,24 @@ export function HomeScreen() {
       <ScrollView contentContainerStyle={s.screen}
         refreshControl={<RefreshControl refreshing={q.refreshing} onRefresh={() => { refresh(); q.pull(); }} colors={[C.primary]} />}>
         <Hero style={{ alignItems: 'center', paddingHorizontal: 4 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', alignSelf: 'stretch' }}>
-            <PressableScale onPress={() => nav.navigate('Profile')} accessibilityLabel="Profile" style={s.iconButton}>
-              <Avatar name={me?.name ?? '?'} size={36} colors={coupleId ? personColor(members, userId) : undefined} />
-            </PressableScale>
-            <View style={{ flex: 1 }}><Switcher color={C.onPrimary} title={monthLabel(start)} onPrevious={() => move(-1)} onNext={() => move(1)} /></View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', alignSelf: 'stretch', paddingHorizontal: 8, gap: 8 }}>
+            <View style={{ flex: 1, alignItems: 'flex-start' }}>
+              <PressableScale onPress={() => nav.navigate('Profile')} accessibilityLabel="Profile"
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 4, paddingRight: 14, borderRadius: 32, backgroundColor: C.card, maxWidth: '100%' }}>
+                <Avatar name={me?.name ?? '?'} size={48} colors={personColor(members, userId)} />
+                <View style={{ flexShrink: 1 }}>
+                  <Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={[s.h2]}>Hi, {me?.name}</Text>
+                  <Text maxFontSizeMultiplier={1.1} style={s.muted}>View profile</Text>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color={C.muted} />
+              </PressableScale>
+            </View>
             <View>
               <IconButton icon="notifications-outline" color={C.onPrimary} label={q.data?.unread ? 'Notifications, unread' : 'Notifications'} onPress={() => nav.navigate('Notifications')} />
               {q.data?.unread && <View style={{ position: 'absolute', top: 10, right: 10, width: 10, height: 10, borderRadius: 5, backgroundColor: C.peach }} />}
             </View>
           </View>
+          <View style={{ alignSelf: 'stretch' }}><Switcher color={C.onPrimary} title={monthLabel(start)} onPrevious={() => move(-1)} onNext={() => move(1)} /></View>
           <Text style={[s.muted, s.onHero]}>{view.offset === 0 ? 'Spent this month' : `Spent in ${monthLabel(start)}`}</Text>
           <Text numberOfLines={1} adjustsFontSizeToFit style={[s.hero, s.onHero]}>{q.data ? formatRupiah(sum(shown)) : '…'}</Text>
         </Hero>

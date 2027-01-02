@@ -1,19 +1,19 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
-import React, { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Animated, FlatList, RefreshControl, Text, View } from 'react-native';
 import { dur, haptic } from '../components/motion';
 import { BottomSheet, ConfirmSheet, OptionSheet } from '../components/sheet';
 import { useToast } from '../components/snackbar';
-import { Button, EmptyState, ErrorState, ErrorText, Fab, IconButton, PressableScale, SegmentedControl, Skeleton, TextField, s } from '../components/ui';
+import { Button, EmptyState, ErrorState, ErrorText, Fab, IconButton, PressableScale, SegmentedControl, Skeleton, TextField, s, type InputRef } from '../components/ui';
 import { friendlyError } from '../lib/data';
-import { combineRating, filterPlaces, ratingText, type Place, type PlaceCategory, type Status } from '../lib/places';
+import { filterPlaces, parseRating, ratingText, type Place, type PlaceCategory, type Status } from '../lib/places';
 import { supabase } from '../lib/supabase';
 import { unwrap, useQuery } from '../lib/useQuery';
 import { useApp } from '../session';
 import { C } from '../theme';
 
-type Draft = { id?: string; name: string; category: string; rating: number | null };
+type Draft = { id?: string; name: string; category: string; rating: string; note: string };
 type Sheet = null | 'edit' | 'rate' | 'delete' | 'categories' | 'move';
 
 /** Kotak pilihan sama besar dan sejajar; maksimal 4 per baris. */
@@ -42,34 +42,17 @@ function Boxes({ options, value, onChange }: { options: { value: string; label: 
   );
 }
 
-/** Angka bulat lalu angka di belakang koma: dua ketukan untuk 8.3. */
-function RatingPad({ value, onChange }: { value: number | null; onChange: (v: number) => void }) {
-  const whole = value === null ? null : Math.floor(value);
-  const tenth = value === null ? 0 : Math.round(value * 10) % 10;
-  const row = (numbers: number[], active: number | null, label: (n: number) => string, pick: (n: number) => void) => (
-    <View style={{ flexDirection: 'row', gap: 6 }}>
-      {numbers.map((n) => (
-        <PressableScale key={n} onPress={() => { haptic.tap(); pick(n); }} accessibilityLabel={`Rating ${label(n)}`} accessibilityState={{ selected: n === active }}
-          style={{ flex: 1, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: n === active ? C.primary : C.surface }}>
-          <Text maxFontSizeMultiplier={1.1} style={[s.number, { color: n === active ? C.onPrimary : C.text, fontWeight: '700' }]}>{label(n)}</Text>
-        </PressableScale>
-      ))}
-    </View>
-  );
-  const pickWhole = (n: number) => onChange(combineRating(n, tenth));
-  const pickTenth = (n: number) => onChange(combineRating(whole ?? 8, n));
+/** Rating diketik langsung dengan keyboard angka. */
+function RatingField({ value, onChange, onSubmit, autoFocus }: { value: string; onChange: (v: string) => void; onSubmit: () => void; autoFocus?: boolean }) {
+  const input = useRef<InputRef>(null);
+  useEffect(() => {
+    if (!autoFocus) return;
+    const timer = setTimeout(() => input.current?.focus(), 350); // tunggu panel selesai naik supaya keyboard muncul
+    return () => clearTimeout(timer);
+  }, [autoFocus]);
   return (
-    <View style={{ gap: 6 }}>
-      {row([1, 2, 3, 4, 5], whole, String, pickWhole)}
-      {row([6, 7, 8, 9, 10], whole, String, pickWhole)}
-      {whole !== null && whole < 10 && (
-        <>
-          <Text style={s.label}>Decimal</Text>
-          {row([0, 1, 2, 3, 4], tenth, (n) => `.${n}`, pickTenth)}
-          {row([5, 6, 7, 8, 9], tenth, (n) => `.${n}`, pickTenth)}
-        </>
-      )}
-    </View>
+    <TextField ref={input} label="Rating (1 to 10)" icon="star-outline" value={value} onChangeText={onChange} keyboardType="decimal-pad"
+      maxLength={4} placeholder="e.g. 8.3" returnKeyType="done" selectTextOnFocus onSubmitEditing={onSubmit} />
   );
 }
 
@@ -84,6 +67,7 @@ function Row({ place, category, onPress, onRate }: { place: Place; category?: st
         <Ionicons name={visited ? 'checkmark-circle' : 'ellipse-outline'} size={26} color={visited ? C.success : C.border} />
         <View style={{ flex: 1 }}>
           <Text numberOfLines={2} style={[s.body, { fontWeight: '600' }]}>{place.name}</Text>
+          {!!place.note && <Text numberOfLines={3} style={[s.muted, { color: C.text }]}>{place.note}</Text>}
           {!!category && <Text style={s.muted}>{category}</Text>}
         </View>
         <PressableScale onPress={onRate} accessibilityLabel={`Rate ${place.name}`}
@@ -109,7 +93,7 @@ export function PlacesScreen() {
   const [search, setSearch] = useState('');
   const [topRated, setTopRated] = useState(false);
   const [sheet, setSheet] = useState<Sheet>(null);
-  const [draft, setDraft] = useState<Draft>({ name: '', category: '', rating: null });
+  const [draft, setDraft] = useState<Draft>({ name: '', category: '', rating: '', note: '' });
   const [target, setTarget] = useState<PlaceCategory | null>(null); // kategori yang diubah/dihapus
   const [categoryName, setCategoryName] = useState('');
   const [busy, setBusy] = useState(false);
@@ -157,19 +141,30 @@ export function PlacesScreen() {
 
   function openPlace(kind: 'edit' | 'rate', place?: Place) {
     setError('');
-    setDraft(place ? { id: place.id, name: place.name, category: place.category_id, rating: place.rating }
-      : { name: '', category: selected ?? categories[0]?.id ?? '', rating: null });
+    setDraft(place ? { id: place.id, name: place.name, category: place.category_id, rating: place.rating === null ? '' : ratingText(place.rating), note: place.note ?? '' }
+      : { name: '', category: selected ?? categories[0]?.id ?? '', rating: '', note: '' });
     setSheet(kind);
   }
 
   async function savePlace() {
     if (!draft.name.trim()) return setError('Enter a name.');
     if (!draft.category) return setError('Add a category first.');
-    const row = { name: draft.name.trim(), category_id: draft.category, rating: draft.rating };
+    const rating = parseRating(draft.rating);
+    if (rating === undefined) return setError('Rating must be a number from 1 to 10, like 8.3.');
+    // Kolom note baru ada setelah file 0010 dijalankan; jangan dikirim kalau kosong dan belum ada.
+    const note = draft.note.trim();
+    const hasNote = places.some((p) => p.note !== undefined);
+    const row = { name: draft.name.trim(), category_id: draft.category, rating, ...(note || hasNote ? { note: note || null } : {}) };
     const ok = await run(draft.id
       ? supabase.from('places').update(row).eq('id', draft.id)
       : supabase.from('places').insert({ ...row, couple_id: coupleId, position: Math.max(0, ...places.map((p) => p.position)) + 1 }), 'Saved');
     if (ok) { haptic.success(); setSheet(null); }
+  }
+
+  async function saveRating() {
+    const rating = parseRating(draft.rating);
+    if (rating === undefined || rating === null) return setError('Enter a number from 1 to 10, like 8.3.');
+    if (await run(supabase.from('places').update({ rating }).eq('id', draft.id!), 'Saved')) { haptic.success(); setSheet(null); }
   }
 
   async function saveCategory() {
@@ -228,10 +223,9 @@ export function PlacesScreen() {
       <Fab label="Add place" onPress={() => openPlace('edit')} />
 
       <BottomSheet visible={sheet === 'rate'} onClose={() => setSheet(null)} title={draft.name}>
-        <Text style={[s.hero, { textAlign: 'center' }]}>{draft.rating === null ? '–' : ratingText(draft.rating)}</Text>
-        <RatingPad value={draft.rating} onChange={(rating) => setDraft((d) => ({ ...d, rating }))} />
+        <RatingField autoFocus value={draft.rating} onChange={(rating) => { setError(''); setDraft((d) => ({ ...d, rating })); }} onSubmit={saveRating} />
         <ErrorText>{error}</ErrorText>
-        <Button title="Save rating" onPress={savePlace} busy={busy} disabled={draft.rating === null} />
+        <Button title="Save" onPress={saveRating} busy={busy} disabled={!draft.rating.trim()} />
         <Button kind="text" title="Mark as not visited" onPress={async () => { if (await run(supabase.from('places').update({ rating: null }).eq('id', draft.id!), 'Saved')) setSheet(null); }} />
       </BottomSheet>
 
@@ -239,9 +233,10 @@ export function PlacesScreen() {
         <TextField label="Name" value={draft.name} onChangeText={(name) => setDraft((d) => ({ ...d, name }))} maxLength={100} placeholder="e.g. Soto Medan" />
         <Text style={s.label}>Category</Text>
         <Boxes value={draft.category} onChange={(c) => setDraft((d) => ({ ...d, category: c }))} options={categories.map((c) => ({ value: c.id, label: c.name }))} />
-        <Text style={s.label}>Rating {draft.rating === null ? '(not visited)' : ratingText(draft.rating)}</Text>
-        <RatingPad value={draft.rating} onChange={(rating) => setDraft((d) => ({ ...d, rating }))} />
-        {draft.rating !== null && <Button kind="text" title="Clear rating" onPress={() => setDraft((d) => ({ ...d, rating: null }))} />}
+        <RatingField value={draft.rating} onChange={(rating) => { setError(''); setDraft((d) => ({ ...d, rating })); }} onSubmit={savePlace} />
+        <Text style={s.muted}>Leave the rating empty if you have not been there.</Text>
+        <TextField label="Note (you both can see it)" icon="chatbubble-outline" value={draft.note} onChangeText={(note) => setDraft((d) => ({ ...d, note }))}
+          maxLength={120} placeholder="e.g. Try the cheesecake" />
         <ErrorText>{error}</ErrorText>
         <Button title="Save" onPress={savePlace} busy={busy} />
         {!!draft.id && <Button kind="danger" icon="trash-outline" title="Delete place" onPress={() => { setSheet(null); setTimeout(() => setSheet('delete'), 250); }} />}

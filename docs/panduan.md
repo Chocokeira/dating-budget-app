@@ -15,7 +15,12 @@ subtitle: "Dating Budget & Expense Tracker for Couples"
 
 Aturan penting: jangan pernah mengirim atau menyimpan secret key, token, atau password di kode maupun di chat. Isikan hanya di halaman secret Supabase atau GitHub.
 
-# Update versi 2.3 (kerjakan ini dulu)
+# Update versi 2.4
+
+1. Di Supabase buka **SQL Editor**, **New query**, tempel isi `supabase/migrations/0010_place_notes.sql`, klik **Run**. Hasil yang benar: `OK`. (File ini menambah catatan di halaman Places.)
+2. Pasang APK baru di kedua HP.
+
+# Update versi 2.3
 
 Urutannya: jalankan SQL, tambah alamat link, baru pasang APK baru **di kedua HP**.
 
@@ -56,6 +61,7 @@ Link konfirmasi dikirim lewat email, jadi butuh SMTP (lihat bagian **Lupa passwo
     - `0007_wallet_notif_only_if_used.sql` (notifikasi saldo menipis hanya muncul jika wallet dipakai)
     - `0008_disconnect_partner.sql` (putus dan sambung pasangan)
     - `0009_gender_places.sql` (gender dan halaman Places; lihat bagian Update versi 2.3)
+    - `0010_place_notes.sql` (catatan tempat)
 3. Jika muncul galat tentang `pg_cron`, aktifkan dulu di **Database > Extensions**, lalu jalankan ulang file tersebut.
 
 # 2. APK
@@ -137,7 +143,7 @@ Tanpa bagian ini, pengingat jadwal tetap dijadwalkan di HP, dan peringatan budge
 
 | Gejala | Periksa |
 |---|---|
-| "Database is not set up" | File 0003 sampai 0009 sudah dijalankan? |
+| "Database is not set up" | File 0003 sampai 0010 sudah dijalankan? |
 | Places minta menjalankan 0009, atau gender tidak ditanyakan | File 0009 sudah dijalankan? |
 | Target tidak bisa disimpan | File 0005 sudah dijalankan? |
 | Kode pasangan ditolak untuk pengguna solo | File 0006 sudah dijalankan? |

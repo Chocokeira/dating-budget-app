@@ -2,7 +2,7 @@ import { useNavigation } from '@react-navigation/native';
 import React, { useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { ConfirmSheet } from '../components/sheet';
-import { Avatar, Card, Hero, ListRow, personColor, s } from '../components/ui';
+import { Avatar, Button, Card, Hero, ListRow, personColor, s } from '../components/ui';
 import { clearNotifications } from '../lib/notify';
 import { supabase } from '../lib/supabase';
 import { useApp } from '../session';
@@ -18,7 +18,7 @@ export function ProfileScreen() {
   const chevron = <Ionicons name="chevron-forward" size={18} color={C.muted} />;
 
   return (
-    <ScrollView contentContainerStyle={s.screen}>
+    <ScrollView contentContainerStyle={[s.screen, { flexGrow: 1 }]}>
       <Hero style={{ alignItems: 'center' }}>
         <Avatar name={me?.name ?? '?'} size={72} colors={coupleId ? personColor(members, userId) : undefined} />
         <Text style={[s.h1, s.onHero]}>{me?.name}</Text>
@@ -30,8 +30,11 @@ export function ProfileScreen() {
         <ListRow icon="flag-outline" title="Targets" subtitle="Limits and savings goal" right={chevron} onPress={() => nav.navigate('Goals')} />
         <ListRow icon="color-palette-outline" title="Appearance" subtitle={THEME_LABELS[themeFor(session?.user.user_metadata)]} right={chevron} onPress={() => nav.navigate('Appearance')} />
         <ListRow icon="notifications-outline" title="Notifications" subtitle="Reminders and budget alerts" right={chevron} onPress={() => nav.navigate('NotificationSettings')} />
-        <ListRow icon="log-out-outline" iconColor={C.danger} title="Sign out" onPress={() => setLeaving(true)} />
       </Card>
+      {/* Sign out dipisah di bagian paling bawah supaya tidak tertekan tidak sengaja. */}
+      <View style={{ flexGrow: 1, justifyContent: 'flex-end', paddingTop: 24 }}>
+        <Button kind="dangerSolid" icon="log-out-outline" title="Sign out" onPress={() => setLeaving(true)} />
+      </View>
       <ConfirmSheet visible={leaving} onClose={() => setLeaving(false)} title="Sign out?" danger confirm="Sign out"
         onConfirm={async () => { await clearNotifications().catch(() => {}); await supabase.auth.signOut(); }} />
     </ScrollView>

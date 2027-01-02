@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { KeyboardAvoidingView, ScrollView, Text } from 'react-native';
+import { KeyboardAvoidingView, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { BrandHeader } from '../components/brand';
 import { useToast } from '../components/snackbar';
 import { Button, Card, ErrorText, IconButton, TextField, s } from '../components/ui';
 import { friendlyError } from '../lib/data';
@@ -29,8 +30,8 @@ export function NewPasswordScreen({ onDone }: { onDone: () => void }) {
     <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={[s.screen, { flexGrow: 1, justifyContent: 'center' }]} keyboardShouldPersistTaps="handled">
+          <BrandHeader subtitle="New password" />
           <Card style={{ gap: 12 }}>
-            <Text style={s.h1}>New password</Text>
             <TextField label="New password" value={password} onChangeText={setPassword} secureTextEntry={!visible} autoCapitalize="none"
               autoComplete="new-password" returnKeyType="go" onSubmitEditing={save}
               right={<IconButton icon={visible ? 'eye-off-outline' : 'eye-outline'} label={visible ? 'Hide password' : 'Show password'} onPress={() => setVisible(!visible)} />} />

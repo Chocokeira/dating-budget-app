@@ -7,7 +7,7 @@ import {
 import Svg, { Circle, Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { CATEGORIES, METHODS, timeLabel, type Expense, type IconName, type Member } from '../lib/data';
 import { formatRupiah } from '../lib/money';
-import { C, CATEGORY_COLORS, THEMES, tint, type ThemeName } from '../theme';
+import { BRAND, C, CATEGORY_COLORS, THEMES, tint, type ThemeName } from '../theme';
 import { dur, reduceMotion } from './motion';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
@@ -33,17 +33,21 @@ export function Card({ children, style }: { children: React.ReactNode; style?: S
 
 /** Kartu berwarna (gradasi + hiasan lingkaran) untuk angka utama tiap layar. */
 export function Hero({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
+  // Ukuran diukur sendiri: persentase pada SVG di Android menyisakan tepi kanan dan bawah.
+  const [size, setSize] = useState({ width: 0, height: 0 });
   return (
-    <View style={[s.heroCard, style]}>
-      <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 100 100">
-        <Defs>
-          <LinearGradient id="hero" x1="0" y1="0" x2="1" y2="1">
-            <Stop offset="0" stopColor={C.heroFrom} />
-            <Stop offset="1" stopColor={C.heroTo} />
-          </LinearGradient>
-        </Defs>
-        <Rect x="0" y="0" width="100" height="100" fill="url(#hero)" />
-      </Svg>
+    <View style={[s.heroCard, style]} onLayout={(e) => setSize({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })}>
+      {size.width > 0 && (
+        <Svg style={{ position: 'absolute', top: 0, left: 0 }} width={size.width} height={size.height}>
+          <Defs>
+            <LinearGradient id="hero" x1="0" y1="0" x2="1" y2="1">
+              <Stop offset="0" stopColor={C.heroFrom} />
+              <Stop offset="1" stopColor={C.heroTo} />
+            </LinearGradient>
+          </Defs>
+          <Rect x="0" y="0" width={size.width} height={size.height} fill="url(#hero)" />
+        </Svg>
+      )}
       <Svg style={{ position: 'absolute', top: -30, right: -30 }} width={140} height={140}><Circle cx={70} cy={70} r={70} fill={C.onPrimary} opacity={0.1} /></Svg>
       <Svg style={{ position: 'absolute', bottom: -40, left: -20 }} width={110} height={110}><Circle cx={55} cy={55} r={55} fill={C.onPrimary} opacity={0.08} /></Svg>
       {children}
@@ -97,12 +101,13 @@ export function PersonPicker({ members, value, onChange }: { members: Member[]; 
   );
 }
 
-export type ButtonKind = 'primary' | 'secondary' | 'text' | 'danger';
+export type ButtonKind = 'primary' | 'secondary' | 'text' | 'danger' | 'dangerSolid';
 export function Button({ title, onPress, busy, disabled, kind = 'primary', icon, style }: {
   title: string; onPress: () => void; busy?: boolean; disabled?: boolean; kind?: ButtonKind; icon?: IconName; style?: StyleProp<ViewStyle>;
 }) {
-  const color = disabled ? C.muted : kind === 'primary' ? C.onPrimary : kind === 'danger' ? C.danger : C.accentText;
-  const background = disabled ? C.surface : kind === 'primary' ? C.primary : kind === 'secondary' ? C.accentSoft : kind === 'danger' ? C.primarySoft : 'transparent';
+  // dangerSolid: tulisan memakai warna latar layar supaya tetap terbaca di tema gelap.
+  const color = disabled ? C.muted : kind === 'primary' ? C.onPrimary : kind === 'dangerSolid' ? C.bg : kind === 'danger' ? C.danger : C.accentText;
+  const background = disabled ? C.surface : kind === 'primary' ? C.primary : kind === 'secondary' ? C.accentSoft : kind === 'danger' ? C.primarySoft : kind === 'dangerSolid' ? C.danger : 'transparent';
   return (
     <PressableScale disabled={busy || disabled} onPress={onPress} accessibilityState={{ disabled: !!(busy || disabled), busy: !!busy }}
       style={[s.button, { backgroundColor: background }, style]}>
@@ -335,8 +340,8 @@ const makeStyles = () => StyleSheet.create({
 
 export const s = makeStyles();
 
-export function applyTheme(name: ThemeName) {
-  Object.assign(C, THEMES[name]);
+export function applyTheme(name: ThemeName | 'brand') {
+  Object.assign(C, name === 'brand' ? BRAND : THEMES[name]);
   Object.assign(s, makeStyles());
   Appearance.setColorScheme?.(C.dark ? 'dark' : 'light'); // dialog dan date picker ikut gelap (tidak ada di web)
 }

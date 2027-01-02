@@ -47,6 +47,13 @@ export const THEMES = {
   },
 } satisfies Record<string, Palette>;
 
+/** Warna netral untuk layar sebelum masuk (pembuka, login, daftar, reset): navy dengan sentuhan hangat. Tidak bisa dipilih di Appearance. */
+export const BRAND: Palette = {
+  ...pink, bg: '#F7F5F2', surface: '#EFEBE6', border: '#E2DCD4', primary: '#22355C', primarySoft: '#E3E8F2',
+  accent: '#9A520F', accentSoft: '#FBEBD8', accentText: '#8A4A0E', peach: '#FFDDBA', text: '#1F2738', muted: '#545B6C', placeholder: '#A9A8AE',
+  heroFrom: '#16223F', heroTo: '#34487A', warning: '#EDA63F', personA: '#B4472F', personASoft: '#FBE3DD', personB: '#2F66B0', personBSoft: '#DCEAFD',
+};
+
 export type ThemeName = keyof typeof THEMES;
 export const THEME_LABELS: Record<ThemeName, string> = { pink: 'Pink', blue: 'Blue', light: 'Light', dark: 'Dark', grey: 'Grey' };
 
